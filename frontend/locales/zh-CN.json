@@ -1052,6 +1052,8 @@
       "responseDetect": "响应体检测",
       "responseDetectHint": "AI场景关键配置：WAF通常不检测响应体，但AI场景需检测LLM输出中的恶意内容",
       "enableOwaspCrs": "启用OWASP CRS",
+      "crsWarning": "警告：启用 OWASP CRS 可能导致正常 AI 请求被误拦截，且内存占用显著上升。建议仅在传统 Web 防护场景、且已评估资源后启用。",
+      "presetRulesRetired": "AI 预置规则集已下线：提示注入类规则已迁移至「提示注入防护」；传统 Web 攻击请使用下方自定义规则（OWASP CRS 在 AI 场景会误拦截且占用大量内存，不建议启用）。",
       "ruleEngineMode": "规则引擎模式",
       "detectMode": "检测模式",
       "blockMode": "拦截模式",

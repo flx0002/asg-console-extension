@@ -1053,6 +1053,8 @@
       "responseDetect": "Response Body Detection",
       "responseDetectHint": "Key AI config: WAF usually doesn't inspect response body, but AI scenarios need to detect malicious content in LLM output",
       "enableOwaspCrs": "Enable OWASP CRS",
+      "crsWarning": "Warning: Enabling OWASP CRS may block legitimate AI requests and significantly increase memory usage. Enable only for traditional Web protection scenarios after assessing available resources.",
+      "presetRulesRetired": "AI preset rule sets are retired. Prompt-injection rules have moved to Prompt Injection Guard; for traditional Web attacks, use the custom rules below (OWASP CRS is not recommended for AI scenarios due to false positives and high memory usage).",
       "ruleEngineMode": "Rule Engine Mode",
       "detectMode": "Detection Mode",
       "blockMode": "Block Mode",

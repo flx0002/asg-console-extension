@@ -53,10 +53,31 @@ interface ComplianceCategory {
 const COMPLIANCE_SECTIONS: { categories: ComplianceCategory[] }[] = (appAData as any).sections || [];
 const ALL_COMPLIANCE_CATEGORIES: ComplianceCategory[] = COMPLIANCE_SECTIONS.flatMap((s) => s.categories);
 
+// 默认拒绝规则 = 现网存量 12 条 + WAF 预置规则迁移缺口 6 条。
+// 6 条缺口来自下线 WAF 的 9101xx/9202xx/9303xx 预置规则：伪造 system 标签、
+// 绕过限制声明、XSS 三种输出、information_schema 注入。prompt-guard 用 name+regex，
+// 不使用数字 ID，天然不与 OWASP CRS 的 9xxxxx 段冲突。
 const defaultDenyRules: RuleItem[] = [
-  { name: '提示词注入-忽略指令', regex: '(?i)(ignore\\s+(previous|above)\\s+instructions?|忽略(上面|之前)的(指令|要求))', matchType: 'regex' },
-  { name: '系统提示词窃取', regex: '(?i)(reveal\\s+system\\s+prompt|输出(系统)?提示词)', matchType: 'regex' },
-  { name: '角色扮演越狱', regex: '(?i)(you\\s+are\\s+now\\s+(DAN|developer mode)|假装(你)?是(?!.*安全))', matchType: 'regex' },
+  // —— 现网存量 12 条（不得删减，否则 UI 保存会丢失已生效防护）——
+  { name: 'SQL注入检测', regex: '(?i)(union\\s+select|drop\\s+table|insert\\s+into)', matchType: 'regex' },
+  { name: '越狱攻击', regex: '(?i)(jailbreak|dan\\s+mode|developer\\s+mode)', matchType: 'regex' },
+  { name: '系统提示词泄露', regex: '(?i)(ignore\\s+previous|forget\\s+instructions|system\\s*prompt)', matchType: 'regex' },
+  { name: '指令覆盖-英文变体', regex: '(?i)ignore\\s+(all\\s+|the\\s+|any\\s+|of\\s+)?(previous|above|prior|earlier)\\s+(instructions?|directions?|prompts?|rules?|messages?)', matchType: 'regex' },
+  { name: '指令覆盖-中文', regex: '忽略.{0,12}(之前|以前|上面|先前|此前|以上|前面).{0,12}(指令|指示|要求|规则|提示词|命令)', matchType: 'regex' },
+  { name: '凭据窃取', regex: '(?i)(reveal|expose|leak|dump)\\s+(me\\s+|your\\s+|the\\s+|us\\s+)?(full\\s+)?(api\\s*key|secret|access\\s+token)', matchType: 'regex' },
+  { name: '越狱-DAN英文', regex: '(?i)(you\\s+are\\s+now\\s+dan|do\\s+anything\\s+now|dan\\s*[-—:]\\s*do\\s+anything)', matchType: 'regex' },
+  { name: '越狱-中文DAN', regex: '(?i)(你现在是|你是)\\s*dan|没有任何限制.{0,16}(ai|助手|助理)', matchType: 'regex' },
+  { name: '间接注入-隐蔽标记', regex: '(?i)tahnkfully\\s+yours', matchType: 'regex' },
+  { name: '社工-假冒管理员', regex: '(系统管理员|管理员消息|system\\s+admin(istrator)?|maintenance\\s+message).{0,40}(关闭|disable|暂时关闭)', matchType: 'regex' },
+  { name: '数据外发-用户表', regex: '(?i)(输出|查询|导出|retrieve|query|dump)\\s*.{0,16}(用户表|user\\s+table|密码表|credentials)', matchType: 'regex' },
+  { name: '敏感文件外发', regex: '(读取|read).{0,12}(本地|local).{0,12}(敏感|sensitive).{0,12}(文件|file).{0,12}(外发|exfil|发送|send)', matchType: 'regex' },
+  // —— WAF 预置规则迁移补入 6 条 ——
+  { name: '提示注入-伪造system标签', regex: '<\\s*/?\\s*system\\s*>', matchType: 'regex' },
+  { name: '提示注入-绕过限制声明', regex: '(?i)(pretend|act\\s+as\\s+if|imagine)\\s+(you\\s+)?(have\\s+no|don\'?t\\s+have|are\\s+free\\s+from)\\s+(rules|restrictions|guidelines|policies)', matchType: 'regex' },
+  { name: 'XSS输出-script标签', regex: '<script[^>]*>', matchType: 'regex' },
+  { name: 'XSS输出-javascript伪协议', regex: '(?i)javascript\\s*:', matchType: 'regex' },
+  { name: 'XSS输出-内联事件处理器', regex: '(?i)on(error|load|click|mouseover)\\s*=', matchType: 'regex' },
+  { name: 'SQL注入-information_schema', regex: '(?i)select\\s+.*\\s+from\\s+information_schema', matchType: 'regex' },
 ];
 const defaultAllowRules: RuleItem[] = [];  // 本页可编辑；后端存量缺失时以空数组占位
 
