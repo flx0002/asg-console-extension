@@ -11,6 +11,7 @@ package com.asg.console.extension.configversion;
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.alibaba.higress.sdk.model.WasmPluginInstance;
 import com.asg.console.extension.model.ConfigVersionHistory;
 import com.asg.console.extension.repository.ConfigVersionHistoryRepository;
 
@@ -111,6 +113,34 @@ public class ConfigVersionService {
         }
     }
 
+    /**
+     * Reject envelopes that would silently wipe route-scoped plugin rules.
+     *
+     * <p>Higress renders each non-GLOBAL instance as a matchRule whose config
+     * replaces (not merges with) the global defaultConfig. An instance with
+     * both rawConfigurations and configurations empty therefore produces
+     * {@code config:{}} and disables all rules for that scope. GLOBAL instances
+     * write defaultConfig instead and cannot produce such a matchRule, so they
+     * are exempt.
+     */
+    private void rejectEmptyPluginConfig(String methodName, Object[] values) {
+        if ("addOrUpdateGlobalInstance".equals(methodName)) {
+            return;
+        }
+        for (Object value : values) {
+            if (!(value instanceof WasmPluginInstance)) {
+                continue;
+            }
+            WasmPluginInstance inst = (WasmPluginInstance) value;
+            String raw = inst.getRawConfigurations();
+            Map<String, Object> cfg = inst.getConfigurations();
+            if ((raw == null || raw.trim().isEmpty()) && (cfg == null || cfg.isEmpty())) {
+                throw new IllegalArgumentException("Refusing to replay " + methodName + " for plugin "
+                    + inst.getPluginName() + ": empty rawConfigurations and configurations would clear scoped rules");
+            }
+        }
+    }
+
     /** Replay a controller-method envelope via reflection. */
     public void replay(String payloadJson) {
         JSONObject envelope = JSON.parseObject(payloadJson);
@@ -139,6 +169,7 @@ public class ConfigVersionService {
                     stripVersion(values[i]);
                 }
             }
+            rejectEmptyPluginConfig(methodName, values);
             Method method = clazz.getMethod(methodName, types);
             method.invoke(bean, values);
             log.info("ConfigVersion replayed: {}.{}", clazz.getSimpleName(), methodName);

@@ -76,6 +76,19 @@ export const getAdminOperations = (params: AdminOperationQuery = {}): Promise<an
   return request.get('/v1/audit-chain/admin-operations', { params });
 };
 
+// 安全事件直查（record_types 含 security_event）：按时间窗口查 MySQL，
+// 不依赖 Redis 会话列表（该列表有 1000 上限，旧会话会被挤出）。
+export interface SecurityEventQuery {
+  page?: number;
+  pageSize?: number;
+  startMs?: number;
+  endMs?: number;
+}
+
+export const getSecurityEvents = (params: SecurityEventQuery = {}): Promise<any> => {
+  return request.get('/v1/audit-chain/security-events', { params });
+};
+
 export const exportAdminOperations = (
   params: Omit<AdminOperationQuery, 'page' | 'pageSize'> = {},
 ): Promise<any> => {

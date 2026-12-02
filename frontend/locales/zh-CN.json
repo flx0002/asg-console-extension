@@ -1045,7 +1045,7 @@
       "keywordsPlaceholder": "多个关键词用逗号分隔",
       "scenarioPlaceholder": "请输入适用场景",
       "keywordsInput": "关键词（逗号分隔）",
-      "scopeHint": "说明：request-block 仅对请求（输入侧）的 URL / 请求头 / 正文做“包含匹配”，不支持正则与响应侧检测；正则类自定义关键词将以字面包含方式下发。内容合规（附录A）请使用提示注入防护页。"
+      "scopeHint": "说明：request-block 仅对请求体（block_bodies）做“包含匹配”，不检测 URL 与请求头，也不支持正则与响应侧检测；正则类自定义关键词将以字面包含方式下发。内容合规（附录A）请使用提示注入防护页。"
     },
     "waf": {
       "requestDetect": "请求体检测",

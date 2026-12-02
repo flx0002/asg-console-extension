@@ -328,6 +328,38 @@ public class AgentAuditPersistenceService implements AuditLogSink {
         return result;
     }
 
+    /**
+     * Read-only security-event listing straight from MySQL by time window.
+     *
+     * <p>Same rationale as {@link #queryAdminOperations}: the Redis session list is capped
+     * and only holds auto-agent_* sessions, so events whose session fell outside the cap
+     * were invisible on the page. Returning the persisted rows (raw_json expanded) makes
+     * the page independent of that list and of its cap.</p>
+     */
+    public Map<String, Object> querySecurityEvents(Long startMs, Long endMs, int page, int pageSize) {
+        int safeSize = Math.min(Math.max(pageSize, 1), 10000);
+        int offset = (Math.max(page, 1) - 1) * safeSize;
+        long total = repository.countSecurityEvents(startMs, endMs).longValue();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Object[] row : repository.findSecurityEvents(startMs, endMs, offset, safeSize)) {
+            String raw = row[6] == null ? "" : String.valueOf(row[6]);
+            JSONObject rawObj = parseRaw(raw);
+            if (rawObj == null) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>(rawObj);
+            // Column values win over the payload so a malformed raw_json cannot hide the row.
+            item.put("id", ((Number) row[0]).longValue());
+            item.put("timestamp_ms", ((Number) row[2]).longValue());
+            item.put("sessionId", row[3] == null ? "" : String.valueOf(row[3]));
+            items.add(item);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("list", items);
+        result.put("total", total);
+        return result;
+    }
+
     /** Parse once per row; exports can return up to 10000 rows. */
     private static JSONObject parseRaw(String raw) {
         if (raw.isEmpty()) {

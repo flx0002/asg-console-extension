@@ -2,13 +2,22 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Switch, Input, InputNumber, Table, Tag, Button, message, Space, Modal, Popconfirm, Typography } from 'antd';
 import { useRequest } from 'ahooks';
-import { getGlobalPluginInstance, updateGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import { getGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import request from '@/services/request';
 import { GlobalSwitchHint, RouteScopeCard, useRouteScope } from '../_route-scope';
 // 审计事件入口已统一到「AI 内容安全 → 内容安全事件」（三权分立：配置与审计分离）
 import { useTranslation } from 'react-i18next';
 import yaml from 'js-yaml';
 
 const PLUGIN_NAME = 'request-block';
+
+// The fallback auditor never reads the request body; it only copies this
+// user-readable summary. encodeURIComponent keeps the header ASCII-safe.
+const auditPut = (params: any, summary: string) => request.put(
+  `/v1/global/plugin-instances/${PLUGIN_NAME}`,
+  params,
+  { headers: { 'X-Asg-Audit-Summary': encodeURIComponent(summary) } },
+);
 
 interface FormState {
   requestBodyFilter: boolean;
@@ -151,7 +160,7 @@ const AiKeywordFilterPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, `${checked ? '开启' : '关闭'}自定义词库过滤`);
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -181,7 +190,7 @@ const AiKeywordFilterPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, '保存自定义词库过滤配置');
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

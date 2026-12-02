@@ -8,7 +8,7 @@
  *  - 筛选维度：按业务而非插件，6 类业务场景 + 全部
  *  - 展示：表格里"业务场景"列显示中文 Tag，与筛选项一致；不再暴露英文插件名（运维视角在"详情"里保留）
  *  - 排序：时间列显式声明 sortDirections，并在 useMemo 里做一次默认倒序（避免 antd 排序图标视觉被 scroll 遮挡导致看似"点了不排序"）
- *  - 数据源：audit-chain-service.getAuditSessions + getAuditLogs(recordType='security_event')
+ *  - 数据源：audit-chain-service.getSecurityEvents（直查 MySQL，按时间窗口，不依赖 Redis 会话列表）
  */
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -21,7 +21,7 @@ import {
 import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment';
-import { getAuditSessions, getAuditLogs } from '@/services/audit-chain-service';
+import { getSecurityEvents } from '@/services/audit-chain-service';
 import { formatEventTime, normalizeDisposition, redactContent, renderEventDetail, fieldText, fieldColor } from '@/components/audit-event-format';
 
 const { RangePicker } = DatePicker;
@@ -41,21 +41,19 @@ const startOfDay = (ms: number): number => new Date(ms).setHours(0, 0, 0, 0);
 const endOfDay = (ms: number): number => new Date(ms).setHours(23, 59, 59, 999);
 
 /**
- * 6 类业务场景（用户 sign-off）：
+ * 4 类在产业务场景（2026-12-01 按实际事件来源精简；原 6 类中的 WAF 攻击
+ * 与 Agent 与影子 AI 当前无事件数据，过滤框不再展示）：
  *   prompt-injection  提示注入 / 越狱 / 系统提示窃取
  *   keyword-filter    关键词过滤（request-block 插件）
  *   content-compliance 内容合规（词库命中 / 免责注入）
  *   pii-leak          PII 泄露（ai-pii-guard 插件）
- *   waf-attack        WAF 攻击（http-waf / ai-waf 插件）
- *   agent-shadow      Agent 与影子 AI（ai-agent-guard / shadow-ai-detect）
+ * EVENT_TYPE_META 中保留 waf_ 与 shadow_ 前缀映射仅为兼容历史审计记录，不生成过滤项。
  */
 const BUSINESS_META: Record<string, { zh: string; en: string; color: string }> = {
   'prompt-injection': { zh: '提示注入', en: 'Prompt Injection', color: 'magenta' },
   'keyword-filter': { zh: '关键词过滤', en: 'Keyword Filter', color: 'orange' },
   'content-compliance': { zh: '内容合规', en: 'Content Compliance', color: 'red' },
   'pii-leak': { zh: 'PII 泄露', en: 'PII Leak', color: 'geekblue' },
-  'waf-attack': { zh: 'WAF 攻击', en: 'WAF Attack', color: 'volcano' },
-  'agent-shadow': { zh: 'Agent 与影子 AI', en: 'Agent & Shadow AI', color: 'purple' },
 };
 
 /** 事件类型 → 业务场景 + 归属插件（保留 plugin 供详情面板/CSV 导出使用） */
@@ -138,60 +136,53 @@ const SecurityEventsPage: React.FC = () => {
 
   const { run: loadEvents, loading } = useRequest(
     async () => {
-      const sessionsRes: any = await getAuditSessions();
-      const sessions = sessionsRes?.list || sessionsRes?.data?.list || sessionsRes || [];
-      if (!Array.isArray(sessions) || sessions.length === 0) return [] as EventRow[];
-      const validSessions = sessions.filter(
-        (s: any) => s?.sessionId && /^[a-zA-Z0-9_-]{1,128}$/.test(s.sessionId),
-      );
-      const results = await Promise.all(
-        validSessions.map((s: any) =>
-          getAuditLogs({
-            sessionId: s.sessionId,
-            recordType: 'security_event',
-            pageSize: 100,
-          }).catch(() => null)),
-      );
+      // 直查 MySQL：不再依赖 Redis 会话列表（该列表最多 1000 条，新会话占满后
+      // 旧事件会被挤出，导致「最近一周 / 一个月」查不到内容）。一次取最近 90 天，
+      // 覆盖内置窗口与常见的自定义范围；页面内仍按所选窗口二次过滤。
+      // 已知上限：单次最多 2000 条（按时间倒序），超出时更早的事件不在此页展示。
+      const res: any = await getSecurityEvents({
+        startMs: Date.now() - 90 * 24 * 3600 * 1000,
+        endMs: Date.now(),
+        pageSize: 2000,
+      });
+      const records = res?.list || res?.data?.list || [];
+      if (!Array.isArray(records) || records.length === 0) return [] as EventRow[];
       const out: EventRow[] = [];
-      results.forEach((res: any, sIdx: number) => {
-        if (!res) return;
-        const records = res?.list || res?.data?.list || [];
-        const sid = validSessions[sIdx]?.sessionId || '-';
-        records.forEach((r: any, rIdx: number) => {
-          const events = r.events || [];
-          // 时间统一走共用入口：后端已输出数值 timestamp_ms + 带偏移的 display_time，
-          // 兼容历史 UTC ISO 串；排序/筛选只用 tsMs，显示只用 time。
-          const { tsMs, time } = formatEventTime(r);
-          const rid = r.event_id || r.id || `${sid}-${rIdx}`;
-          // 记录级方向兑底（事件未带 direction 时）：旧数据用 step_type。
-          const recDir: EventRow['direction'] = r.step_type === 'user_input' ? 'request'
-            : r.step_type === 'assistant_output' ? 'response' : '-';
-          const disposition = normalizeDisposition(r);
-          const action: EventRow['action'] = disposition === 'blocked' ? 'blocked'
-            : disposition === 'passed' ? 'passed' : 'alerted';
-          events.forEach((e: any, eIdx: number) => {
-            const meta = EVENT_TYPE_META[e.type] || { business: 'unknown', plugin: 'unknown' };
-            // 方向：优先取后端事件级 direction=request|response（围栏插件按命中阶段写入），
-            // 回退记录级 step_type，仍无则“-”。统一审计入口以前拿不到 direction 是因为后端从未写该字段。
-            const dir: EventRow['direction'] = (e.direction === 'request' || e.direction === 'response')
-              ? e.direction : recDir;
-            out.push({
-              key: `${rid}-${eIdx}`,
-              tsMs,
-              time,
-              sessionId: sid,
-              business: meta.business,
-              plugin: meta.plugin,
-              eventType: e.type || '-',
-              direction: dir,
-              rule: e.rule_name || e.rule_group || e.rule || e.rule_id || e.name || '-',
-              severity: e.severity != null ? String(e.severity) : '-',
-              score: e.score != null ? String(e.score) : '-',
-              snippet: redactContent(e.hit_content || e.detail || e.snippet),
-              sourceIp: r.source_ip || '-',
-              action,
-              detail: { event: e, record: r },
-            });
+      records.forEach((r: any, rIdx: number) => {
+        const events = r.events || [];
+        // 时间统一走共用入口：后端已输出数值 timestamp_ms + 带偏移的 display_time，
+        // 兼容历史 UTC ISO 串；排序/筛选只用 tsMs，显示只用 time。
+        const { tsMs, time } = formatEventTime(r);
+        const sid = r.sessionId || r.session_id || '-';
+        const rid = r.event_id || r.id || `${sid}-${rIdx}`;
+        // 记录级方向兑底（事件未带 direction 时）：旧数据用 step_type。
+        const recDir: EventRow['direction'] = r.step_type === 'user_input' ? 'request'
+          : r.step_type === 'assistant_output' ? 'response' : '-';
+        const disposition = normalizeDisposition(r);
+        const action: EventRow['action'] = disposition === 'blocked' ? 'blocked'
+          : disposition === 'passed' ? 'passed' : 'alerted';
+        events.forEach((e: any, eIdx: number) => {
+          const meta = EVENT_TYPE_META[e.type] || { business: 'unknown', plugin: 'unknown' };
+          // 方向：优先取后端事件级 direction=request|response（围栏插件按命中阶段写入），
+          // 回退记录级 step_type，仍无则“-”。
+          const dir: EventRow['direction'] = (e.direction === 'request' || e.direction === 'response')
+            ? e.direction : recDir;
+          out.push({
+            key: `${rid}-${eIdx}`,
+            tsMs,
+            time,
+            sessionId: sid,
+            business: meta.business,
+            plugin: meta.plugin,
+            eventType: e.type || '-',
+            direction: dir,
+            rule: e.rule_name || e.rule_group || e.rule || e.rule_id || e.name || '-',
+            severity: e.severity != null ? String(e.severity) : '-',
+            score: e.score != null ? String(e.score) : '-',
+            snippet: redactContent(e.hit_content || e.detail || e.snippet),
+            sourceIp: r.source_ip || '-',
+            action,
+            detail: { event: e, record: r },
           });
         });
       });

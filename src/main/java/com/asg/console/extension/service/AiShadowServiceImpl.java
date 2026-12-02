@@ -1706,6 +1706,10 @@ public class AiShadowServiceImpl implements AiShadowService {
             if (StringUtils.isNotEmpty(mode)) {
                 entry.put("mode", mode);
             }
+            String detail = describeAdminAction(action, routeName, consumerName, mode);
+            if (StringUtils.isNotEmpty(detail)) {
+                entry.put("detail", detail);
+            }
 
             auditChainService.writeAuditLog(entry.toJSONString(), eventId, ADMIN_OPS_SESSION_ID,
                 timestampMs, operator, true, null);
@@ -1713,6 +1717,46 @@ public class AiShadowServiceImpl implements AiShadowService {
         } catch (Exception e) {
             log.error("Failed to write admin audit log for action: {}", action, e);
         }
+    }
+
+    /** One-line, user-readable change summary for the admin operation detail view. */
+    private static String describeAdminAction(String action, String routeName, String consumerName, String mode) {
+        if (action == null) {
+            return null;
+        }
+        String detail;
+        switch (action) {
+            case "enable_shadow_ai":
+                detail = "开启影子AI 总开关";
+                break;
+            case "disable_shadow_ai":
+                detail = "关闭影子AI 总开关";
+                break;
+            case "set_mode":
+                detail = "路由模式设为 " + mode;
+                break;
+            case "set_detect_mode":
+                detail = "检测模式设为 " + mode;
+                break;
+            case "authorize_domain":
+                detail = "授权域名 " + consumerName;
+                break;
+            case "deauthorize_domain":
+                detail = "取消授权域名 " + consumerName;
+                break;
+            case "replace_consumers":
+                detail = "消费者白名单设为 " + consumerName;
+                break;
+            case "auto_manage":
+                detail = "纳管路由 " + routeName + (StringUtils.isNotEmpty(mode) ? "：" + mode : "");
+                break;
+            default:
+                detail = StringUtils.isNotEmpty(routeName)
+                    ? "路由 " + routeName + (StringUtils.isNotEmpty(consumerName)
+                        ? "，消费者 " + consumerName : "") : null;
+                break;
+        }
+        return detail != null && detail.length() > 199 ? detail.substring(0, 199) : detail;
     }
 
     /**

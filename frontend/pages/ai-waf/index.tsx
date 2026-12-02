@@ -3,7 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { Card, Switch, Radio, Tag, Button, Input, message, Space, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useRequest } from 'ahooks';
-import { getGlobalPluginInstance, updateGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import { getGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import request from '@/services/request';
 import { GlobalSwitchHint, RouteScopeCard, useRouteScope } from '../_route-scope';
 // 审计事件入口已统一到「AI 内容安全 → 内容安全事件」（三权分立），本页不再内嵌日志表
 import yaml from 'js-yaml';
@@ -15,6 +16,14 @@ import yaml from 'js-yaml';
 // ASG 原四组预置规则集（9101xx/9202xx/9303xx/9404xx）已下线：LLM 场景规则迁至提示注入防护，
 // 通用 Web 攻击由 CRS 承接；仅保留旧 ID 前缀用于清理存量 CR 中与 CRS 冲突的规则。
 const PLUGIN_NAME = 'waf';
+
+// The fallback auditor never reads the request body; it only copies this
+// user-readable summary. encodeURIComponent keeps the header ASCII-safe.
+const auditPut = (params: any, summary: string) => request.put(
+  `/v1/global/plugin-instances/${PLUGIN_NAME}`,
+  params,
+  { headers: { 'X-Asg-Audit-Summary': encodeURIComponent(summary) } },
+);
 
 // Coraza 需要的引擎基线指令：规则引擎必须开启，请求/响应体访问按需开启，
 // 否则 phase:2(请求体)/phase:4(响应体) 的 SecRule 取不到正文、不会命中。
@@ -170,7 +179,7 @@ const AiWafPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, `${checked ? '开启' : '关闭'}WAF防护`);
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -204,7 +213,7 @@ const AiWafPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, '保存WAF防护配置');
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

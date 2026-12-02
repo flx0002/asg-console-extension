@@ -225,11 +225,6 @@ public class AuditChainServiceImpl implements AuditChainService {
             do {
                 ScanResult<String> scanResult = jedis.scan(cursor, normalScan);
                 for (String key : scanResult.getResult()) {
-                    if (sessions.size() >= MAX_SESSIONS_LIMIT) {
-                        log.warn("getAuditSessions reached MAX_SESSIONS_LIMIT={}, truncating normal sessions",
-                            MAX_SESSIONS_LIMIT);
-                        break;
-                    }
                     try {
                         Map<String, Object> sessionInfo = parseSessionMeta(jedis, key);
                         if (sessionInfo != null) {
@@ -238,9 +233,6 @@ public class AuditChainServiceImpl implements AuditChainService {
                     } catch (Exception e) {
                         log.warn("Failed to parse session key: {}", key, e);
                     }
-                }
-                if (sessions.size() >= MAX_SESSIONS_LIMIT) {
-                    break;
                 }
                 cursor = scanResult.getCursor();
             } while (!ScanParams.SCAN_POINTER_START.equals(cursor));
@@ -253,11 +245,6 @@ public class AuditChainServiceImpl implements AuditChainService {
             do {
                 ScanResult<String> scanResult = jedis.scan(cursor, degradedScan);
                 for (String zsetKey : scanResult.getResult()) {
-                    if (sessions.size() >= MAX_SESSIONS_LIMIT) {
-                        log.warn("getAuditSessions reached MAX_SESSIONS_LIMIT={}, truncating degraded sessions",
-                            MAX_SESSIONS_LIMIT);
-                        break;
-                    }
                     // 排除身份/智能体维度索引键（非会话维度）
                     String suffix = zsetKey.substring(AUDIT_ZSET_PREFIX.length());
                     if (zsetKey.startsWith(AUDIT_USER_INDEX_PREFIX)
@@ -287,15 +274,25 @@ public class AuditChainServiceImpl implements AuditChainService {
                         log.warn("Failed to parse degraded session key: {}", zsetKey, e);
                     }
                 }
-                if (sessions.size() >= MAX_SESSIONS_LIMIT) {
-                    break;
-                }
                 cursor = scanResult.getCursor();
             } while (!ScanParams.SCAN_POINTER_START.equals(cursor));
         } catch (JedisConnectionException e) {
             log.error("Failed to connect to Redis: {}:{}", redisHost, redisPort, e);
         }
+        // 全量收集后按最后活跃时间倒序取前 N：SCAN 顺序不保证时间有序，早停会漏掉新会话
+        // （含新产生的 keyword_block 等安全事件），导致事件页按会话查不到新事件。
+        sessions.sort((a, b) -> Long.compare(sessionTimestamp(b), sessionTimestamp(a)));
+        if (sessions.size() > MAX_SESSIONS_LIMIT) {
+            log.warn("getAuditSessions truncating {} sessions to newest {} by timestamp_ms",
+                sessions.size(), MAX_SESSIONS_LIMIT);
+            return new ArrayList<>(sessions.subList(0, MAX_SESSIONS_LIMIT));
+        }
         return sessions;
+    }
+
+    private long sessionTimestamp(Map<String, Object> session) {
+        Object ts = session.get("timestamp_ms");
+        return ts instanceof Number ? ((Number) ts).longValue() : 0L;
     }
 
     private Map<String, Object> parseSessionMeta(Jedis jedis, String key) {

@@ -1046,7 +1046,7 @@
       "keywordsPlaceholder": "Separate keywords with commas",
       "scenarioPlaceholder": "Enter scenario",
       "keywordsInput": "Keywords (comma separated)",
-      "scopeHint": "Note: request-block performs substring matching only on the request (input side) URL / headers / body; regex and output-side detection are not supported; regex-type custom keywords are delivered as literal substring matches. Use the Prompt Guard page for content compliance (Appendix A)."
+      "scopeHint": "Note: request-block performs substring matching only on the request body (block_bodies); URL and request headers are not inspected, and regex and output-side detection are not supported. Regex-type custom keywords are delivered as literal substring matches. Use the Prompt Guard page for content compliance (Appendix A)."
     },
     "waf": {
       "requestDetect": "Request Body Detection",

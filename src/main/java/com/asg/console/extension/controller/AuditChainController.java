@@ -190,4 +190,23 @@ public class AuditChainController {
         response.setHeader("Content-Disposition", "attachment; filename=admin-operations.json");
         response.getWriter().write(JSON.toJSONString(data));
     }
+
+    /**
+     * Security events read straight from MySQL by time window.
+     *
+     * <p>The page previously walked the Redis session list and queried each session. That
+     * list is capped at 1000 and only holds auto-agent_* sessions, so once newer sessions
+     * filled the cap the older ones (and their events) disappeared. Querying by time window
+     * removes that dependency.</p>
+     */
+    @GetMapping("/security-events")
+    @Operation(summary = "List security events straight from MySQL by time window")
+    public ResponseEntity<Response<Map<String, Object>>> getSecurityEvents(
+        @RequestParam(value = "page", defaultValue = "1") int page,
+        @RequestParam(value = "pageSize", defaultValue = "1000") int pageSize,
+        @RequestParam(value = "startMs", required = false) Long startMs,
+        @RequestParam(value = "endMs", required = false) Long endMs) {
+        return ControllerUtil.buildResponseEntity(
+            auditPersistenceService.querySecurityEvents(startMs, endMs, page, pageSize));
+    }
 }

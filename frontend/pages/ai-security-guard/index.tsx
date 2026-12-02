@@ -2,12 +2,21 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Switch, Input, InputNumber, Tag, Button, message, Space, Divider, Typography, Alert } from 'antd';
 import { useRequest } from 'ahooks';
-import { getGlobalPluginInstance, updateGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import { getGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import request from '@/services/request';
 import { GlobalSwitchHint, RouteScopeCard, useRouteScope } from '../_route-scope';
 import { useTranslation } from 'react-i18next';
 import yaml from 'js-yaml';
 
 const PLUGIN_NAME = 'ai-security-guard';
+
+// The fallback auditor never reads the request body; it only copies this
+// user-readable summary. encodeURIComponent keeps the header ASCII-safe.
+const auditPut = (params: any, summary: string) => request.put(
+  `/v1/global/plugin-instances/${PLUGIN_NAME}`,
+  params,
+  { headers: { 'X-Asg-Audit-Summary': encodeURIComponent(summary) } },
+);
 
 // 字段与 spec.yaml (v2.0.3) configSchema 一致；required: serviceName/servicePort/serviceHost/accessKey/secretKey。
 interface FormState {
@@ -105,7 +114,7 @@ const AiSecurityGuardPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, `${checked ? '开启' : '关闭'}合规防护`);
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -147,7 +156,7 @@ const AiSecurityGuardPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, '保存合规防护配置');
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

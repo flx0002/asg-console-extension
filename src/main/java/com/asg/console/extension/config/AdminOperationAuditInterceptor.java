@@ -111,13 +111,21 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
             // Only a compact front-end summary is captured for plugin config saves.
             // The request body itself is still never read (no wrapping filter).
             String auditSummary = request.getHeader("X-Asg-Audit-Summary");
+            String detail = null;
             if (auditSummary != null && !auditSummary.isEmpty()) {
                 try {
-                    String detail = java.net.URLDecoder.decode(auditSummary, "UTF-8");
-                    entry.put("detail", detail.length() > 200 ? detail.substring(0, 200) : detail);
+                    detail = java.net.URLDecoder.decode(auditSummary, "UTF-8");
                 } catch (Exception e) {
                     log.debug("Failed to decode audit summary header", e);
                 }
+            }
+            if (detail == null || detail.isEmpty()) {
+                // No front-end summary (other pages / new endpoints): derive one from
+                // METHOD + path so every web operation gets a change summary.
+                detail = deriveFallbackDetail(method, path);
+            }
+            if (detail != null && !detail.isEmpty()) {
+                entry.put("detail", detail.length() > 200 ? detail.substring(0, 200) : detail);
             }
             // X-Forwarded-For is caller-controlled; keep the socket address as the
             // auditable client_ip and store the header separately for reference only.
@@ -146,6 +154,110 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
             return (String) cached;
         }
         return AdminOperatorResolver.resolve(request);
+    }
+
+    /** Plugin instance name -> user-facing label (same wording as the console menu). */
+    private static String pluginLabel(String pluginName) {
+        if (pluginName == null) {
+            return "";
+        }
+        switch (pluginName) {
+            case "ai-prompt-guard":
+                return "提示注入防护";
+            case "ai-pii-guard":
+                return "个人信息保护";
+            case "ai-waf":
+                return "WAF防护";
+            case "ai-security-guard":
+                return "合规防护";
+            case "request-block":
+                return "自定义词库过滤";
+            case "ai-agent-guard":
+                return "AI智能体防护";
+            default:
+                return pluginName;
+        }
+    }
+
+    /**
+     * Best-effort user-readable change summary derived from METHOD + path, used when the
+     * front-end did not send X-Asg-Audit-Summary. Covers every /v1/ write (and audited
+     * export) so the detail column is never empty for console operations.
+     */
+    private static String deriveFallbackDetail(String method, String path) {
+        if (path == null) {
+            return null;
+        }
+        if (path.contains("/export")) {
+            return "导出审计数据";
+        }
+        String[] segments = path.split("/");
+        // /v1/global/plugin-instances/{plugin}
+        if (segments.length >= 5 && "global".equals(segments[2]) && "plugin-instances".equals(segments[3])) {
+            String label = pluginLabel(segments[4]);
+            return "DELETE".equals(method) ? "删除防护插件实例" + label : "保存" + label + "防护配置";
+        }
+        // /v1/routes/{route}/plugin-instances/{plugin}
+        if (segments.length >= 6 && "routes".equals(segments[2]) && "plugin-instances".equals(segments[4])) {
+            String route = segments[3];
+            String label = pluginLabel(segments[5]);
+            return "DELETE".equals(method) ? "从路由 " + route + " 移除" + label : "在路由 " + route + " 上保存" + label + "配置";
+        }
+        // /v1/wasm-plugins/{name}/route-scopes
+        if (segments.length >= 5 && "wasm-plugins".equals(segments[2]) && "route-scopes".equals(segments[4])) {
+            return "DELETE".equals(method) ? "移除防护插件作用路由" : "保存防护插件作用路由";
+        }
+        // /v1/compliance-kb/*
+        if (segments.length >= 4 && "compliance-kb".equals(segments[2])) {
+            String op = segments[3];
+            if ("rollback".equals(op) && segments.length >= 5) {
+                return "回滚合规词库至版本 " + segments[4];
+            }
+            if ("import".equals(op)) {
+                return "离线导入合规词库";
+            }
+            if ("online-update".equals(op)) {
+                return "在线更新合规词库";
+            }
+            if ("sync-gateway".equals(op)) {
+                return "同步合规词库到网关";
+            }
+            return "维护合规词库";
+        }
+        // /v1/config-version/*
+        if (segments.length >= 4 && "config-version".equals(segments[2])) {
+            return "DELETE".equals(method) ? "删除配置备份" : "创建配置备份快照";
+        }
+        // /v1/ai-shadow/*  (business self-report normally covers these; keep a fallback)
+        if (segments.length >= 4 && "ai-shadow".equals(segments[2])) {
+            String op = segments[3];
+            if ("enabled".equals(op)) {
+                return "切换影子AI 总开关";
+            }
+            if ("mode".equals(op)) {
+                return "切换管控模式";
+            }
+            if ("dns-policy".equals(op)) {
+                return "更新授权域名策略";
+            }
+            if ("capture-config".equals(op)) {
+                return "更新采集配置";
+            }
+            return "调整影子AI 配置";
+        }
+        // /v1/audit-chain/logs/session/{id}
+        if (segments.length >= 6 && "audit-chain".equals(segments[2]) && "logs".equals(segments[3])) {
+            return "删除审计记录";
+        }
+        String verb;
+        if ("DELETE".equals(method)) {
+            verb = "删除";
+        } else if ("POST".equals(method)) {
+            verb = "创建";
+        } else {
+            verb = "更新";
+        }
+        return verb + "配置";
     }
 
     private static boolean isWritten(HttpServletRequest request) {

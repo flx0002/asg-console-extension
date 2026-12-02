@@ -1,13 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Switch, Checkbox, Input, Table, Tag, Button, message, Space, Divider, Modal, Popconfirm, Typography } from 'antd';
 import { useRequest } from 'ahooks';
-import { getGlobalPluginInstance, updateGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import { getGlobalPluginInstance, updateRoutePluginInstance } from '@/services';
+import request from '@/services/request';
 import { GlobalSwitchHint, RouteScopeCard, useRouteScope } from '../_route-scope';
 // 审计事件入口已统一到「AI 内容安全 → 内容安全事件」（三权分立），本页不再内嵌日志表
 import { useTranslation } from 'react-i18next';
 import yaml from 'js-yaml';
 
 const PLUGIN_NAME = 'ai-pii-guard';
+
+// The fallback auditor never reads the request body; it only copies this
+// user-readable summary. encodeURIComponent keeps the header ASCII-safe.
+const auditPut = (params: any, summary: string) => request.put(
+  `/v1/global/plugin-instances/${PLUGIN_NAME}`,
+  params,
+  { headers: { 'X-Asg-Audit-Summary': encodeURIComponent(summary) } },
+);
 
 // spec.yaml 契约：rules 为对象数组（name/pattern/replacement + IR-023 扩展 category/severity/action）。
 // 页面勾选的是内置规则短名，保存时展开为完整对象；pattern 与插件 DefaultPIIRules/DefaultSecretRules/
@@ -165,7 +174,7 @@ const AiPiiGuardPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, `${checked ? '开启' : '关闭'}个人信息保护`);
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -204,7 +213,7 @@ const AiPiiGuardPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, '保存个人信息保护配置');
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

@@ -8,11 +8,20 @@ import {
   CheckCircleOutlined, ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import { useRequest } from 'ahooks';
-import { getGlobalPluginInstance, updateGlobalPluginInstance } from '@/services';
+import { getGlobalPluginInstance } from '@/services';
+import request from '@/services/request';
 import { useTranslation } from 'react-i18next';
 import yaml from 'js-yaml';
 
 const PLUGIN_NAME = 'ai-agent-guard';
+
+// The fallback auditor never reads the request body; it only copies this
+// user-readable summary. encodeURIComponent keeps the header ASCII-safe.
+const auditPut = (params: any, summary: string) => request.put(
+  `/v1/global/plugin-instances/${PLUGIN_NAME}`,
+  params,
+  { headers: { 'X-Asg-Audit-Summary': encodeURIComponent(summary) } },
+);
 
 interface FormState {
   maxRequestsPerMinute: number;
@@ -100,7 +109,7 @@ const ConfigPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, `${checked ? '开启' : '关闭'}AI智能体防护配置`);
       setEnabled(checked);
       message.success(t('agentGuard.saveSuccess'));
     } catch {
@@ -140,7 +149,7 @@ const ConfigPage: React.FC = () => {
       const rawConfig = yaml.dump(configObj);
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await updateGlobalPluginInstance(PLUGIN_NAME, params);
+      await auditPut(params, '保存AI智能体防护配置配置');
       setInitialForm({ ...form });
       message.success(t('agentGuard.saveSuccess'));
     } catch {

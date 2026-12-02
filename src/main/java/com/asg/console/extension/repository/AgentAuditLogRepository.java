@@ -74,4 +74,26 @@ public interface AgentAuditLogRepository extends JpaRepository<AgentAuditLog, Lo
         + "AND (:keyword = '' OR raw_json LIKE CONCAT('%', :keyword, '%') ESCAPE '!')", nativeQuery = true)
     Number countAdminOperations(@Param("startMs") Long startMs, @Param("endMs") Long endMs,
         @Param("action") String action, @Param("keyword") String keyword);
+
+    /**
+     * Read-only security-event query straight from MySQL, ordered by time.
+     *
+     * <p>The security-event page used to walk the Redis session list and query each
+     * session individually. That list is capped (and only holds auto-agent_* sessions),
+     * so older events silently disappeared once newer sessions filled the cap. Querying
+     * the persisted rows directly by time window makes the page independent of the
+     * session list and of its cap.</p>
+     */
+    @Query(value = "SELECT id, created_at, timestamp_ms, session_id, user_id, record_types, raw_json "
+        + "FROM agent_audit_log WHERE record_types LIKE '%security_event%' "
+        + "AND timestamp_ms >= COALESCE(:startMs, 0) "
+        + "AND timestamp_ms <= COALESCE(:endMs, 4102444800000) "
+        + "ORDER BY timestamp_ms DESC LIMIT :rowOffset, :rowLimit", nativeQuery = true)
+    List<Object[]> findSecurityEvents(@Param("startMs") Long startMs, @Param("endMs") Long endMs,
+        @Param("rowOffset") int rowOffset, @Param("rowLimit") int rowLimit);
+
+    @Query(value = "SELECT COUNT(*) FROM agent_audit_log WHERE record_types LIKE '%security_event%' "
+        + "AND timestamp_ms >= COALESCE(:startMs, 0) "
+        + "AND timestamp_ms <= COALESCE(:endMs, 4102444800000)", nativeQuery = true)
+    Number countSecurityEvents(@Param("startMs") Long startMs, @Param("endMs") Long endMs);
 }

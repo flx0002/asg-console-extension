@@ -221,6 +221,8 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^DELETE \/v1\/wasm-plugins\/[^/]+\/route-scopes$/, menu: 'AI内容安全', page: '防护插件', verb: '移除', item: '作用路由' },
   { re: /^(PUT|POST) \/v1\/global\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '保存', item: '防护配置' },
   { re: /^DELETE \/v1\/global\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '删除', item: '防护插件实例' },
+  { re: /^(PUT|POST) \/v1\/routes\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '保存', item: '路由作用域防护配置' },
+  { re: /^DELETE \/v1\/routes\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '移除', item: '路由作用域防护插件' },
 
   // —— AI智能体安全 / 行为分析 ——
   { re: /^POST \/v1\/ai-principals\/[^/]+\/actions$/, menu: 'AI智能体安全', page: '防护配置', verb: '处置', item: '智能体主体' },
@@ -326,24 +328,36 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
   const opTime = Number.isFinite(ts) && ts > 0
     ? moment(ts).format('YYYY-MM-DD HH:mm:ss')
     : (String((r && r.time) || '-').slice(0, 19) || '-');
-  // 操作对象 = 业务自报的目标；变更内容 = 业务自报的说明（密钥类由后端只记「已修改」）
+  // 操作对象：业务自报目标优先；缺失时从路径（全局/路由作用域插件）或动作映射的配置项兜底。
+  // 兜底在展示层做，历史记录（path/action 已入库）也能补上，不必回填数据库。
   const targetParts: string[] = [];
   if (raw.route_name) targetParts.push(`路由 ${raw.route_name}`);
   if (raw.consumer_name) targetParts.push(`消费者 ${raw.consumer_name}`);
   if (raw.mode) targetParts.push(`模式 ${raw.mode}`);
-  // Fallback records carry no business target; recover it from the audited path.
-  const pluginMatch = String(path || '').match(/\/v1\/(?:global\/)?plugin-instances\/([^/?]+)/);
-  if (pluginMatch) {
-    const pluginLabels: Record<string, string> = {
-      'ai-prompt-guard': '提示注入防护',
-      'ai-pii-guard': '敏感信息防护',
-      'ai-waf': 'AI WAF 防护',
-      'ai-security-guard': 'AI 安全防护',
-      'ai-keyword-filter': '关键词过滤',
-      'ai-agent-guard': '智能体防护',
-    };
-    const name = pluginMatch[1];
-    targetParts.push(`插件 ${pluginLabels[name] || name}`);
+  const pluginLabels: Record<string, string> = {
+    'ai-prompt-guard': '提示注入防护',
+    'ai-pii-guard': '个人信息保护',
+    // waf 页面的 PLUGIN_NAME 是 waf（不是 ai-waf）；两个 key 都留，防历史/别名混用
+    'waf': 'WAF防护',
+    'ai-waf': 'WAF防护',
+    'ai-security-guard': '合规防护',
+    'request-block': '自定义词库过滤',
+    'ai-agent-guard': 'AI智能体防护',
+  };
+  const pathStr = String(path || '');
+  const routePlugin = pathStr.match(/\/v1\/routes\/([^/]+)\/plugin-instances\/([^/?]+)/);
+  const globalPlugin = !routePlugin && pathStr.match(/\/v1\/global\/plugin-instances\/([^/?]+)/);
+  if (routePlugin) {
+    if (!raw.route_name) targetParts.push(`路由 ${routePlugin[1]}`);
+    const pname = routePlugin[2];
+    targetParts.push(`插件 ${pluginLabels[pname] || pname}`);
+  } else if (globalPlugin) {
+    const pname = globalPlugin[1];
+    targetParts.push(`插件 ${pluginLabels[pname] || pname}`);
+  }
+  // 路径解析不出时（词库/备份/导出/影子AI开关等），用动作映射的配置项兜底。
+  if (targetParts.length === 0 && desc.matched && desc.item) {
+    targetParts.push(desc.item);
   }
   const target = targetParts.join('；') || '-';
   const change = (raw.detail && typeof raw.detail === 'string' && raw.detail.length < 200)
