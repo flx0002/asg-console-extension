@@ -733,7 +733,9 @@ const AiShadowEventsPage: React.FC = () => {
         const isRoute = statusChannelLabel(row.surface) === 'route';
         return (
           <Space size={4} wrap>
-            {domain ? (
+            {/* 域名白名单只对域名检测通道生效，管不到路由准入（key-auth 消费者授权）。
+                route 行若显示「已在白名单」会让人误以为该访问已放行，但它仍被 403 拦、仍记事件。 */}
+            {domain && !isRoute ? (
               isWhitelisted(domain)
                 ? <Tag color="green">{t('aiShadow.eventAlreadyWhitelisted')}</Tag>
                 : (
