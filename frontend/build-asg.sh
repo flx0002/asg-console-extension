@@ -1,7 +1,7 @@
 #!/bin/bash
 # build-asg.sh：ASG 前端一键构建部署（防止步骤遗漏导致品牌/功能回归）
 # 用法: bash build-asg.sh [deploy|build-only]
-# 流程: inject.sh（功能注入）→ brand-apply.sh（品牌重放）→ 品牌标记校验 → npm run build → 镜像构建部署 → 滚动重启
+# 流程: inject.sh（功能注入）→ brand-apply.sh（品牌重放）→ 品牌标记校验 → npm run build → 镜像构建部署 → 还原 2 号仓（构建后）
 # 警告: inject 与 brand-apply 缺一不可——只跑 inject 会还原成 Higress 品牌；只跑 brand-apply 会缺 ASG 功能页面
 set -euo pipefail
 EXT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -43,3 +43,21 @@ if [ "$MODE" = "deploy" ]; then
 else
     echo "=== ASG BUILD-ONLY DONE（跳过部署）==="
 fi
+
+echo
+echo "=== 6. 还原 2 号仓（禁改仓保持上游基线）==="
+# 注入产物只存在于 2 号仓工作树；此时镜像已构建完毕，还原不影响交付。
+# 范围仅限 frontend/：dist/node_modules 等 ignored 产物不会被 git clean -fd 删除。
+if [ -n "$(git -C "$CON" status --porcelain -- . ":(exclude)frontend/")" ]; then
+    echo "!! 2 号仓 frontend/ 之外存在改动，拒绝自动还原：" >&2
+    git -C "$CON" status --short -- . ":(exclude)frontend/" >&2
+    exit 1
+fi
+git -C "$CON" restore --source=HEAD --worktree -- frontend/
+git -C "$CON" clean -fd -- frontend/
+if [ -n "$(git -C "$CON" status --porcelain)" ]; then
+    echo "!! 还原后 2 号仓仍有改动，构建视为失败" >&2
+    git -C "$CON" status --short >&2
+    exit 1
+fi
+echo "  ✓ 2 号仓已回到 HEAD（$(git -C "$CON" rev-parse --short HEAD)），下次构建重新注入"
