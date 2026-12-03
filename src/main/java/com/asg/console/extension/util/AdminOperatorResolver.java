@@ -113,6 +113,14 @@ public final class AdminOperatorResolver {
         return OPERATOR_CONSOLE;
     }
 
+    /**
+     * Whether the request carries a verifiable console identity (session cookie or verified Basic
+     * credentials). Used by interceptors that need a boolean instead of a display name.
+     */
+    public static boolean isAuthenticated(HttpServletRequest request) {
+        return resolveViaSessionService(request) != null;
+    }
+
     // ------------------------------------------------------------------
     // SessionService.validateSession — cookie + verified Basic
     // ------------------------------------------------------------------

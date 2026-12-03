@@ -23,9 +23,12 @@ import com.asg.console.extension.util.AdminOperatorResolver;
 public class AsgWebMvcConfiguration implements WebMvcConfigurer, ApplicationContextAware {
 
     private final AuditChainService auditChainService;
+    private final SessionAuthInterceptor sessionAuthInterceptor;
 
-    public AsgWebMvcConfiguration(AuditChainService auditChainService) {
+    public AsgWebMvcConfiguration(AuditChainService auditChainService,
+        SessionAuthInterceptor sessionAuthInterceptor) {
         this.auditChainService = auditChainService;
+        this.sessionAuthInterceptor = sessionAuthInterceptor;
     }
 
     @Override
@@ -35,7 +38,12 @@ public class AsgWebMvcConfiguration implements WebMvcConfigurer, ApplicationCont
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Authentication runs first: an unauthenticated write must not reach the audit interceptor.
+        registry.addInterceptor(sessionAuthInterceptor)
+            .addPathPatterns("/v1/**", "/system/config")
+            .order(0);
         registry.addInterceptor(new AdminOperationAuditInterceptor(auditChainService))
-            .addPathPatterns("/v1/**");
+            .addPathPatterns("/v1/**")
+            .order(1);
     }
 }
