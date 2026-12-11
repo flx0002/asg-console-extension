@@ -131,12 +131,196 @@ public class AuditLogCollectorService {
     }
 
     /**
+     * Strip the trailing port from a downstream socket address.
+     *
+     * <p>Envoy renders {@code %DOWNSTREAM_REMOTE_ADDRESS%} as {@code ip:port} (for example
+     * {@code 192.168.122.156:39354}), whereas the plugin-side audit record uses the bare
+     * address. Both forms must not coexist in the audit store: the source port is chosen
+     * per connection, so aggregation by {@code source_ip} would treat one client as many,
+     * and {@code BehaviorAnalysisServiceImpl.normalizeIp} discards any value containing
+     * both ':' and '.'.
+     *
+     * <p>Handled forms: {@code 1.2.3.4:80} to {@code 1.2.3.4}; {@code [2001:db8::1]:443}
+     * to {@code 2001:db8::1}; bare {@code 2001:db8::1}, {@code unix:///path} and
+     * {@code 1.2.3.4} are returned unchanged.
+     *
+     * @param address raw downstream remote address, may be null
+     * @return address without the port, or the input unchanged when it has no port
+     */
+    static String stripPort(String address) {
+        if (address == null) {
+            return null;
+        }
+        String addr = address.trim();
+        if (addr.isEmpty()) {
+            return addr;
+        }
+        if (addr.charAt(0) == '[') {
+            // "[2001:db8::1]:443" to "2001:db8::1"; keep raw text when unterminated.
+            int close = addr.indexOf(']');
+            return close > 1 ? addr.substring(1, close) : addr;
+        }
+        int lastColon = addr.lastIndexOf(':');
+        if (lastColon < 0) {
+            return addr; // bare IPv4, hostname, or unix:///path
+        }
+        if (addr.indexOf(':') != lastColon) {
+            return addr; // bare IPv6 literal such as 2001:db8::1: nothing to strip
+        }
+        String host = addr.substring(0, lastColon);
+        String port = addr.substring(lastColon + 1);
+        if (host.isEmpty() || port.isEmpty()) {
+            return addr;
+        }
+        for (int i = 0; i < port.length(); i++) {
+            char c = port.charAt(i);
+            if (c < '0' || c > '9') {
+                return addr; // trailing part is not a port, leave the literal untouched
+            }
+        }
+        return host;
+    }
+
+    /** ai_log keys written by security plugins before any downstream filter can aggregate them. */
+    private static final String[] RAW_EVENT_KEYS = {
+        "prompt_guard_event", "pii_guard_event", "asg_data_masking_event"
+    };
+
+    /**
+     * Fallback for requests that were locally rejected before ai-agent-guard ran: build
+     * a degraded audit entry from the raw per-plugin events already present in ai_log.
+     * The access log is the single source of truth and always carries these events,
+     * independent of whether the request reached the upstream.
+     */
+    private boolean processRawSecurityEvents(JSONObject accessLog, JSONObject aiLog) {
+        com.alibaba.fastjson.JSONArray events = new com.alibaba.fastjson.JSONArray();
+        for (String key : RAW_EVENT_KEYS) {
+            Object raw = aiLog.get(key);
+            if (raw == null) {
+                continue;
+            }
+            com.alibaba.fastjson.JSONArray arr;
+            if (raw instanceof String) {
+                try {
+                    arr = JSON.parseArray((String) raw);
+                } catch (Exception e) {
+                    continue;
+                }
+            } else if (raw instanceof com.alibaba.fastjson.JSONArray) {
+                arr = (com.alibaba.fastjson.JSONArray) raw;
+            } else {
+                continue;
+            }
+            for (int i = 0; i < arr.size(); i++) {
+                events.add(arr.get(i));
+            }
+        }
+        if (events.isEmpty()) {
+            return false;
+        }
+
+        JSONObject first = events.getJSONObject(0);
+        long timestampMs = first.getLongValue("timestamp_ms");
+        if (timestampMs == 0) {
+            timestampMs = System.currentTimeMillis();
+        }
+        String requestId = accessLog.getString("request_id");
+        if (requestId == null || requestId.isEmpty()) {
+            requestId = "noreq_" + timestampMs + "_" + System.identityHashCode(events);
+        }
+        String eventId = "raw_" + timestampMs + "_" + requestId;
+
+        JSONObject audit = new JSONObject();
+        audit.put("event_id", eventId);
+        audit.put("request_id", requestId);
+        audit.put("timestamp", timestampMs / 1000L);
+        audit.put("timestamp_ms", timestampMs);
+        // 拦截请求在 filter #4 被 wasm 本地拒绝，ai-agent-guard 未执行，采集器只能走 raw
+        // 降级；access log 格式不含 x-agent-session-id，插件已把它写进事件，这里优先采用，
+        // 否则同一会话的告警/拦截会落到两个 session_id（G7_tester_01 vs degraded_*）。
+        String sessionId = first.getString("session_id");
+        if (sessionId == null || sessionId.trim().isEmpty()) {
+            sessionId = "degraded_" + Instant.ofEpochMilli(timestampMs)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("yyyyMMdd_HH"));
+        }
+        audit.put("session_id", sessionId);
+        audit.put("mode", "degraded");
+        audit.put("events", events);
+
+        // Preserve the record-level disposition: the events page derives "已拦截"
+        // from the top-level blocked flag (or the "blocked" record type), so a
+        // locally rejected request must carry it explicitly.
+        boolean blocked = false;
+        boolean highRisk = false;
+        for (int i = 0; i < events.size(); i++) {
+            JSONObject e = events.getJSONObject(i);
+            if (e.getBooleanValue("blocked")) {
+                blocked = true;
+            }
+            String severity = e.getString("severity");
+            if ("high".equalsIgnoreCase(severity) || "critical".equalsIgnoreCase(severity)) {
+                highRisk = true;
+            }
+        }
+        audit.put("blocked", blocked);
+        audit.put("high_risk", highRisk || blocked);
+        audit.put("record_types",
+            blocked ? new String[]{"degraded", "blocked", "security_event"}
+                    : new String[]{"degraded", "security_event"});
+        audit.put("identity_trusted", false);
+        audit.put("user_id", "untrusted_anonymous");
+        audit.put("user_name", "匿名用户");
+        audit.put("user_dept", "unknown");
+        audit.put("user_role", "guest");
+        // Envoy renders %DOWNSTREAM_REMOTE_ADDRESS% as the downstream TCP address,
+        // i.e. "ip:port", while the plugin-written agent_guard_audit carries the bare
+        // address (X-Forwarded-For / X-Real-IP). Normalize here so both collection
+        // paths write the same literal: the source port is per-connection and random,
+        // so keeping it would split one client into endless "distinct IPs", and
+        // BehaviorAnalysisServiceImpl.normalizeIp rejects "ip:port" outright (drops
+        // the value from IP baselines / new-IP detection).
+        audit.put("source_ip", stripPort(accessLog.getString("downstream_remote_address")));
+
+        try {
+            String responseCode = accessLog.getString("response_code");
+            if (responseCode != null && !responseCode.isEmpty()) {
+                audit.put("response_status", Integer.parseInt(responseCode.trim()));
+            }
+        } catch (NumberFormatException ignored) {
+            // keep response_status absent when the access log has no numeric code
+        }
+
+        if (seenEventIds.contains(eventId)) {
+            return false;
+        }
+
+        String finalJson = audit.toJSONString();
+        auditChainService.writeAuditLog(finalJson, eventId, sessionId, timestampMs,
+            "untrusted_anonymous", false, "");
+
+        if (seenEventIds.size() >= DEDUP_SET_MAX) {
+            int toRemove = DEDUP_SET_MAX / 2;
+            Set<String> snapshot = new HashSet<>(seenEventIds);
+            int removed = 0;
+            for (String id : snapshot) {
+                seenEventIds.remove(id);
+                if (++removed >= toRemove) {
+                    break;
+                }
+            }
+        }
+        seenEventIds.add(eventId);
+        return true;
+    }
+
+    /**
      * Parse a single gateway access log line, extract agent_guard_audit, write to Redis.
      *
      * @return true if an audit entry was written, false otherwise
      */
     private boolean processLogLine(String line) {
-        if (line == null || line.isEmpty() || !line.contains("agent_guard_audit")) {
+        if (line == null || line.isEmpty()) {
             return false;
         }
 
@@ -161,7 +345,12 @@ public class AuditLogCollectorService {
 
         String auditJsonStr = aiLog.getString("agent_guard_audit");
         if (auditJsonStr == null || auditJsonStr.isEmpty()) {
-            return false;
+            // No agent_guard_audit means ai-agent-guard never ran on the response path
+            // (e.g. an upstream plugin locally rejected the request). The security
+            // plugins still emitted their raw events to ai_log; synthesize an audit
+            // record from those so interception stays observable regardless of the
+            // filter chain position.
+            return processRawSecurityEvents(accessLog, aiLog);
         }
 
         JSONObject audit;
@@ -169,6 +358,13 @@ public class AuditLogCollectorService {
             audit = JSON.parseObject(auditJsonStr);
         } catch (Exception e) {
             return false;
+        }
+
+        // Same normalization as the fallback path: the plugin derives source_ip from the
+        // caller-controlled X-Forwarded-For first hop, so "ip:port" can reach us from
+        // either path. One wire format keeps IP aggregation and baselines intact.
+        if (audit.get("source_ip") != null) {
+            audit.put("source_ip", stripPort(audit.getString("source_ip")));
         }
 
         String eventId = audit.getString("event_id");

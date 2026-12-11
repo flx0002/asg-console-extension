@@ -199,10 +199,10 @@ type AdminActionRule = {
 // 越具体越靠前；带路径参数的用正则吞掉 {name}/{id}/{sessionId}/{no}
 const ADMIN_ACTION_RULES: AdminActionRule[] = [
   // —— 影子AI管理 ——
-  { re: /^PUT \/v1\/ai-shadow\/action\/batch$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '批量更新', item: '已授权消费者名单' },
-  { re: /^PUT \/v1\/ai-shadow\/action$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '调整', item: '消费者授权 / 阻断' },
-  { re: /^(PUT|POST|DELETE) \/v1\/ai-shadow\/consumers.*$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '调整', item: '消费者名单' },
-  { re: /^PUT \/v1\/ai-shadow\/authorized-domains$/, menu: '影子AI管理', page: '授权域名管理', verb: '修改', item: '授权域名名单' },
+  { re: /^PUT \/v1\/ai-shadow\/action\/batch$/, menu: '影子AI管理', page: '路由准入', verb: '批量更新', item: '已授权消费者名单' },
+  { re: /^PUT \/v1\/ai-shadow\/action$/, menu: '影子AI管理', page: '路由准入', verb: '调整', item: '消费者授权 / 阻断' },
+  { re: /^(PUT|POST|DELETE) \/v1\/ai-shadow\/consumers.*$/, menu: '影子AI管理', page: '路由准入', verb: '调整', item: '消费者名单' },
+  { re: /^PUT \/v1\/ai-shadow\/authorized-domains$/, menu: '影子AI管理', page: '域名白名单', verb: '修改', item: '授权域名名单' },
   { re: /^PUT \/v1\/ai-shadow\/dns-policy$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: 'DNS 检测策略' },
   { re: /^PUT \/v1\/ai-shadow\/detect-mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '检测模式' },
   { re: /^PUT \/v1\/ai-shadow\/mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '路由运行模式（监控 / 管控）' },
@@ -212,17 +212,13 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^POST \/v1\/ai-kb\/online-update$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '在线更新', item: '分类知识库' },
   { re: /^POST \/v1\/ai-kb\/sync-gateway$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '同步到网关', item: '分类知识库' },
 
-  // —— AI内容安全 ——
-  { re: /^POST \/v1\/compliance-kb\/import$/, menu: 'AI内容安全', page: '内容合规词库', verb: '离线导入', item: '合规词库' },
-  { re: /^POST \/v1\/compliance-kb\/online-update$/, menu: 'AI内容安全', page: '内容合规词库', verb: '在线更新', item: '合规词库' },
-  { re: /^POST \/v1\/compliance-kb\/rollback\/.+$/, menu: 'AI内容安全', page: '内容合规词库', verb: '回滚', item: '合规词库版本' },
-  { re: /^POST \/v1\/compliance-kb\/sync-gateway$/, menu: 'AI内容安全', page: '内容合规词库', verb: '同步到网关', item: '合规词库' },
-  { re: /^PUT \/v1\/wasm-plugins\/[^/]+\/route-scopes$/, menu: 'AI内容安全', page: '防护插件', verb: '保存', item: '作用路由' },
-  { re: /^DELETE \/v1\/wasm-plugins\/[^/]+\/route-scopes$/, menu: 'AI内容安全', page: '防护插件', verb: '移除', item: '作用路由' },
-  { re: /^(PUT|POST) \/v1\/global\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '保存', item: '防护配置' },
-  { re: /^DELETE \/v1\/global\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '删除', item: '防护插件实例' },
-  { re: /^(PUT|POST) \/v1\/routes\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '保存', item: '路由作用域防护配置' },
-  { re: /^DELETE \/v1\/routes\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'AI内容安全', page: '防护插件', verb: '移除', item: '路由作用域防护插件' },
+  // —— AI安全 ——
+  { re: /^POST \/v1\/compliance-kb\/import$/, menu: 'AI安全', page: '内容合规词库', verb: '离线导入', item: '合规词库' },
+  { re: /^POST \/v1\/compliance-kb\/online-update$/, menu: 'AI安全', page: '内容合规词库', verb: '在线更新', item: '合规词库' },
+  { re: /^POST \/v1\/compliance-kb\/rollback\/.+$/, menu: 'AI安全', page: '内容合规词库', verb: '回滚', item: '合规词库版本' },
+  { re: /^POST \/v1\/compliance-kb\/sync-gateway$/, menu: 'AI安全', page: '内容合规词库', verb: '同步到网关', item: '合规词库' },
+  // 插件实例 / 作用路由类动作不在此登记：菜单页随插件而变（基础安全下是 WAF、请求拦截），
+  // 由下方 describePluginAction 按插件名落到具体页面。
 
   // —— AI智能体安全 / 行为分析 ——
   { re: /^POST \/v1\/ai-principals\/[^/]+\/actions$/, menu: 'AI智能体安全', page: '防护配置', verb: '处置', item: '智能体主体' },
@@ -232,9 +228,9 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^POST \/v1\/ai-isolations$/, menu: 'AI智能体安全', page: '防护配置', verb: '新建', item: '隔离策略' },
   { re: /^DELETE \/v1\/ai-isolations\/.+$/, menu: 'AI智能体安全', page: '防护配置', verb: '解除', item: '隔离策略' },
 
-  // —— 路由管理 ——
-  { re: /^DELETE \/v1\/ai\/routes\/.+$/, menu: '路由管理', page: 'AI路由', verb: '删除', item: 'AI 路由' },
-  { re: /^PUT \/v1\/ai\/routes$/, menu: '路由管理', page: 'AI路由', verb: '修改', item: 'AI 路由' },
+  // —— AI网关管理 ——
+  { re: /^DELETE \/v1\/ai\/routes\/.+$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '删除', item: 'AI 路由' },
+  { re: /^PUT \/v1\/ai\/routes$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '修改', item: 'AI 路由' },
 
   // —— 日志与审计 ——
   { re: /^GET \/v1\/audit-chain\/admin-operations\/export$/, menu: '日志与审计', page: '系统操作审计', verb: '导出', item: '系统操作审计记录' },
@@ -243,26 +239,82 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^PUT \/v1\/audit-chain\/config$/, menu: '日志与审计', page: '审计日志', verb: '修改', item: '审计策略' },
   { re: /^POST \/v1\/audit-chain\/cleanup$/, menu: '日志与审计', page: '审计日志', verb: '清理', item: '过期审计记录' },
 
-  // —— 系统配置（配置备份与恢复）——
-  { re: /^(PUT|POST|DELETE) \/v1\/config-version\/.*$/, menu: '系统配置', page: '配置备份与恢复', verb: '执行', item: '配置备份 / 恢复' },
+  // —— 系统设置（配置备份与恢复）——
+  { re: /^(PUT|POST|DELETE) \/v1\/config-version\/.*$/, menu: '系统设置', page: '配置备份与恢复', verb: '执行', item: '配置备份 / 恢复' },
 
   // —— 细粒度业务动作（业务自报，无 HTTP 方法）——
   { re: /^set_mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '路由运行模式（监控 / 管控）' },
   { re: /^set_detect_mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '检测模式' },
   { re: /^enable_shadow_ai$/, menu: '影子AI管理', page: '影子AI配置', verb: '开启', item: '影子AI 总开关' },
   { re: /^disable_shadow_ai$/, menu: '影子AI管理', page: '影子AI配置', verb: '关闭', item: '影子AI 总开关' },
-  { re: /^authorize$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '授权', item: '消费者' },
-  { re: /^block$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '阻断', item: '消费者' },
-  { re: /^auto_manage$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '自动调整', item: '消费者管控' },
-  { re: /^replace_consumers$/, menu: '影子AI管理', page: '路由与消费者管控', verb: '批量更新', item: '已授权消费者名单' },
-  { re: /^authorize_domain$/, menu: '影子AI管理', page: '授权域名管理', verb: '授权', item: '域名' },
-  { re: /^deauthorize_domain$/, menu: '影子AI管理', page: '授权域名管理', verb: '取消授权', item: '域名' },
+  { re: /^authorize$/, menu: '影子AI管理', page: '路由准入', verb: '授权', item: '消费者' },
+  { re: /^block$/, menu: '影子AI管理', page: '路由准入', verb: '阻断', item: '消费者' },
+  { re: /^auto_manage$/, menu: '影子AI管理', page: '路由准入', verb: '自动调整', item: '消费者管控' },
+  { re: /^replace_consumers$/, menu: '影子AI管理', page: '路由准入', verb: '批量更新', item: '已授权消费者名单' },
+  { re: /^authorize_domain$/, menu: '影子AI管理', page: '域名白名单', verb: '授权', item: '域名' },
+  { re: /^deauthorize_domain$/, menu: '影子AI管理', page: '域名白名单', verb: '取消授权', item: '域名' },
   { re: /^set_capture_config$/, menu: '影子AI管理', page: '旁路采集', verb: '修改', item: '采集 / 回注网口' },
 ];
 
+/**
+ * 插件实例名 → 该插件配置页在菜单里的位置（与 menu.config.ts 两级菜单一致）。
+ * 插件页会变：基础安全下是 WAF / 请求拦截，AI 安全下按插件分页，AI 智能体安全只有一个防护配置页。
+ * 改菜单或新增插件时同步这里，否则审计会显示已经不存在的菜单名。
+ */
+const PLUGIN_PAGE: Record<string, { menu: string; page: string }> = {
+  waf: { menu: '基础安全', page: 'WAF' },
+  'request-block': { menu: '基础安全', page: '请求拦截' },
+  'ai-prompt-guard': { menu: 'AI安全', page: '提示注入防护' },
+  'ai-pii-guard': { menu: 'AI安全', page: '个人信息保护' },
+  'ai-security-guard': { menu: 'AI安全', page: '合规防护' },
+  'asg-data-masking': { menu: 'AI安全', page: '数据脱敏防护' },
+  'ai-agent-guard': { menu: 'AI智能体安全', page: '防护配置' },
+};
+
+const pluginTarget = (pluginName: string) => PLUGIN_PAGE[pluginName]
+  || { menu: 'AI安全', page: pluginName };
+
+/**
+ * 插件配置类动作：作用域（global / 某条路由）× 方法（写 / 删）× 形态（实例配置 / 作用路由）。
+ * 未登记的插件不丢事件，落到「AI安全 › 插件名」，等菜单补齐后再更新 PLUGIN_PAGE。
+ */
+const describePluginAction = (raw: string): AdminActionDesc | null => {
+  const inst = /^(PUT|POST|DELETE) \/v1\/(global|routes\/[^/]+)\/plugin-instances\/([^/?]+)$/.exec(raw);
+  if (inst) {
+    const method = inst[1];
+    const onRoute = inst[2] !== 'global';
+    const target = pluginTarget(inst[3]);
+    const deleting = method === 'DELETE';
+    return {
+      menu: target.menu,
+      page: target.page,
+      verb: deleting ? (onRoute ? '移除' : '删除') : '保存',
+      item: deleting
+        ? (onRoute ? '路由作用域防护插件' : '防护插件实例')
+        : (onRoute ? '路由作用域防护配置' : '防护配置'),
+      raw,
+      matched: true,
+    };
+  }
+  const scope = /^(PUT|DELETE) \/v1\/wasm-plugins\/([^/?]+)\/route-scopes$/.exec(raw);
+  if (scope) {
+    const target = pluginTarget(scope[2]);
+    return {
+      menu: target.menu,
+      page: target.page,
+      verb: scope[1] === 'DELETE' ? '移除' : '保存',
+      item: '作用路由',
+      raw,
+      matched: true,
+    };
+  }
+  return null;
+};
 /** 把 action（兜底的 "METHOD /path"，或业务自报的细粒度动作名）翻译成业务可读描述。未匹配不猜、不硬翻。 */
 export const describeAdminAction = (action?: string): AdminActionDesc => {
   const raw = String(action || '').trim();
+  const pluginDesc = describePluginAction(raw);
+  if (pluginDesc) return pluginDesc;
   for (let i = 0; i < ADMIN_ACTION_RULES.length; i += 1) {
     const rule = ADMIN_ACTION_RULES[i];
     if (rule.re.test(raw)) {
@@ -337,12 +389,13 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
   const pluginLabels: Record<string, string> = {
     'ai-prompt-guard': '提示注入防护',
     'ai-pii-guard': '个人信息保护',
+    'asg-data-masking': '数据脱敏防护',
     // waf 页面的 PLUGIN_NAME 是 waf（不是 ai-waf）；两个 key 都留，防历史/别名混用
-    'waf': 'WAF防护',
-    'ai-waf': 'WAF防护',
+    'waf': 'WAF',
+    'ai-waf': 'WAF',
     'ai-security-guard': '合规防护',
-    'request-block': '自定义词库过滤',
-    'ai-agent-guard': 'AI智能体防护',
+    'request-block': '请求拦截',
+    'ai-agent-guard': 'AI智能体安全',
   };
   const pathStr = String(path || '');
   const routePlugin = pathStr.match(/\/v1\/routes\/([^/]+)\/plugin-instances\/([^/?]+)/);
@@ -360,8 +413,13 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
     targetParts.push(desc.item);
   }
   const target = targetParts.join('；') || '-';
-  const change = (raw.detail && typeof raw.detail === 'string' && raw.detail.length < 200)
+  const detailText = (raw.detail && typeof raw.detail === 'string' && raw.detail.length < 200)
     ? raw.detail : '-';
+  // 历史记录的 detail 已按英文插件名入库（如「保存asg-data-masking防护配置」）；
+  // 展示层按当前插件中文名归一，长键优先，避免 waf 命中 ai-waf。
+  const change = detailText === '-' ? '-' : Object.keys(pluginLabels)
+    .sort((a, b) => b.length - a.length)
+    .reduce((acc, key) => acc.split(key).join(pluginLabels[key]), detailText);
 
   const sectionTitle: React.CSSProperties = {
     fontSize: 13, fontWeight: 600, margin: '0 0 8px',

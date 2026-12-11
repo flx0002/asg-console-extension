@@ -160,7 +160,7 @@ const AiKeywordFilterPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}自定义词库过滤`);
+      await auditPut(params, `${checked ? '开启' : '关闭'}请求拦截`);
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -190,7 +190,7 @@ const AiKeywordFilterPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存自定义词库过滤配置');
+      await auditPut(params, '保存请求拦截配置');
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

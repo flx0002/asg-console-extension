@@ -123,7 +123,19 @@ const ConfigPage: React.FC = () => {
         .split(',')
         .map(s => s.trim())
         .filter(s => s.length > 0);
+      // 基于原始配置增量修改：本页只管理下列字段，其余（如 identity_trust，
+      // 已迁至「系统设置 › 全局配置」）原样保留，避免整份覆盖把它们抹掉。
+      let base: any = {};
+      const rawExisting = pluginData?.rawConfigurations;
+      if (rawExisting) {
+        try {
+          base = (yaml.load(rawExisting) as any) || {};
+        } catch {
+          base = {};
+        }
+      }
       const configObj = {
+        ...base,
         session_limits: {
           max_requests_per_minute: form.maxRequestsPerMinute,
           max_steps_per_session: form.maxStepsPerSession,
@@ -149,7 +161,7 @@ const ConfigPage: React.FC = () => {
       const rawConfig = yaml.dump(configObj);
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存AI智能体防护配置配置');
+      await auditPut(params, '保存AI智能体防护配置');
       setInitialForm({ ...form });
       message.success(t('agentGuard.saveSuccess'));
     } catch {

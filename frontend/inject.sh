@@ -94,18 +94,18 @@ if True:
     m = re.search(r"import \{\n(.*?)\} from '@ant-design/icons';", s, re.S)
     assert m, 'icons import block not found'
     existing = set(re.findall(r'\b(\w+Outlined)\b', m.group(1)))
-    needed = {'AlertOutlined', 'AuditOutlined', 'BookOutlined', 'EyeOutlined', 'FileSearchOutlined', 'RadarChartOutlined', 'SecurityScanOutlined'}
+    needed = {'AlertOutlined', 'AuditOutlined', 'BookOutlined', 'EyeOutlined', 'FileSearchOutlined', 'LockOutlined', 'RadarChartOutlined', 'SecurityScanOutlined'}
     icons = sorted(existing | needed)
     new_block = 'import {\n' + ''.join(f'  {i},\n' for i in icons) + "} from '@ant-design/icons';"
     s = s[:m.start()] + new_block + s[m.end():]
 
-    # B. 读取 menu.config.ts 的 asgMenuRoutes 数组体 → 5 个 ASG 块
+    # B. 读取 menu.config.ts 的 asgMenuRoutes 数组体 → 6 个 ASG 块
     mc = open(menu_path, encoding='utf-8').read()
     arr = mc[mc.index('export const asgMenuRoutes: any[] = ['):]
     arr = arr[arr.index('['):arr.index('];') + 1]
     # 分割顶级对象（2 空格缩进 { ... },）
     objs = re.findall(r'\n  \{\n.*?\n  \},', arr, re.S)
-    assert len(objs) == 5, f'expected 5 menu blocks, got {len(objs)}'
+    assert len(objs) == 6, f'expected 6 menu blocks, got {len(objs)}'
     asg_blocks = [o[1:] for o in objs]  # 去掉行首 \n，每行已是 2 空格缩进
 
     # C. 顶级块定位（6 空格缩进 { ... },），取块名
@@ -187,6 +187,10 @@ NEW_CHILDREN = """        children: [
             path: '/system',
           },
           {
+            name: 'menu.globalConfig',
+            path: '/global-config',
+          },
+          {
             name: 'menu.licenseManagement',
             path: '/license',
           },
@@ -242,6 +246,10 @@ PARENT = """      {
             path: '/system',
           },
           {
+            name: 'menu.globalConfig',
+            path: '/global-config',
+          },
+          {
             name: 'menu.licenseManagement',
             path: '/license',
           },
@@ -255,7 +263,7 @@ PARENT = """      {
           },
         ],
       },"""
-if 'menu.configVersionCenter' in s:
+if 'menu.globalConfig' in s:
     print('  SKIP: systemSettings children already injected')
 elif LEAF in s:
     s = s.replace(LEAF, PARENT, 1)

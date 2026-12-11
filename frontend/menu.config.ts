@@ -12,6 +12,7 @@ import {
   BookOutlined,
   EyeOutlined,
   FileSearchOutlined,
+  LockOutlined,
   RadarChartOutlined,
   SafetyCertificateOutlined,
   SecurityScanOutlined,
@@ -47,16 +48,12 @@ export const asgMenuRoutes: any[] = [
         path: '/ai-pii-guard',
       },
       {
-        name: 'menu.aiWafProtection',
-        path: '/ai-waf',
+        name: 'menu.aiDataMasking',
+        path: '/asg-data-masking',
       },
       {
         name: 'menu.aiSecurityGuard',
         path: '/ai-security-guard',
-      },
-      {
-        name: 'menu.aiKeywordFilter',
-        path: '/ai-keyword-filter',
       },
       {
         name: 'menu.aiComplianceKb',
@@ -72,6 +69,20 @@ export const asgMenuRoutes: any[] = [
       {
         name: 'menu.aiAgentGuardConfig',
         path: '/ai-agent-guard/config',
+      },
+    ],
+  },
+  {
+    name: 'menu.basicSecurity',
+    icon: <LockOutlined />,
+    children: [
+      {
+        name: 'menu.aiWafProtection',
+        path: '/ai-waf',
+      },
+      {
+        name: 'menu.aiKeywordFilter',
+        path: '/ai-keyword-filter',
       },
     ],
   },
@@ -96,6 +107,11 @@ export const asgMenuRoutes: any[] = [
         name: 'menu.logsSecurityEvents',
         path: '/security-events',
         icon: <AlertOutlined />,
+      },
+      {
+        // 基础安全（WAF / 请求拦截）产生的事件单独成页，与 AI 安全事件共用同一份视图。
+        name: 'menu.basicSecurityEvents',
+        path: '/basic-security-events',
       },
       {
         name: 'menu.logsAdminOperations',

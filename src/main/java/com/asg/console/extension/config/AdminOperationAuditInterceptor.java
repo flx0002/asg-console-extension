@@ -166,12 +166,16 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
                 return "提示注入防护";
             case "ai-pii-guard":
                 return "个人信息保护";
+            case "asg-data-masking":
+                return "数据脱敏防护";
+            case "waf":
+                return "WAF";
             case "ai-waf":
                 return "WAF防护";
             case "ai-security-guard":
                 return "合规防护";
             case "request-block":
-                return "自定义词库过滤";
+                return "请求拦截";
             case "ai-agent-guard":
                 return "AI智能体防护";
             default:
