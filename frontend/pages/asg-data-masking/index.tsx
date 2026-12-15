@@ -442,12 +442,12 @@ const DataMaskingPage: React.FC = () => {
   const wordColumns = [
     // dataSource 是 string[]，记录本身就是词，取不到 dataIndex 字段
     { title: tr('denyWord'), key: 'word', render: (_: any, word: string) => <code>{word}</code> },
-    { title: tr('operation'), key: 'operation',
+    { title: tr('operation'), key: 'operation', width: 160,
       render: (_: any, word: string) => (
         <Space size="small">
           <a onClick={() => handleEditWord(word)}>{tr('edit')}</a>
           <Popconfirm title={tr('deleteConfirm')} onConfirm={() => handleDeleteWord(word)}
-            okText={tr('delete')} cancelText={tr('cancel')}>
+            cancelText={tr('cancel')}>
             <a style={{ color: '#ff4d4f' }}>{tr('delete')}</a>
           </Popconfirm>
         </Space>
@@ -461,12 +461,12 @@ const DataMaskingPage: React.FC = () => {
     { title: tr('restore'), dataIndex: 'restore', key: 'restore',
       render: (v: boolean) => (v ? tr('yes') : tr('no')) },
     { title: tr('value'), dataIndex: 'value', key: 'value' },
-    { title: tr('operation'), key: 'operation',
+    { title: tr('operation'), key: 'operation', width: 160,
       render: (_: any, __: ReplaceRule, index: number) => (
         <Space size="small">
           <a onClick={() => handleEditRule(form.rules[index], index)}>{tr('edit')}</a>
           <Popconfirm title={tr('deleteConfirm')} onConfirm={() => handleDeleteRule(index)}
-            okText={tr('delete')} cancelText={tr('cancel')}>
+            cancelText={tr('cancel')}>
             <a style={{ color: '#ff4d4f' }}>{tr('delete')}</a>
           </Popconfirm>
         </Space>
@@ -477,12 +477,12 @@ const DataMaskingPage: React.FC = () => {
     { title: tr('toolName'), dataIndex: 'tool', key: 'tool' },
     { title: tr('paths'), dataIndex: 'paths', key: 'paths',
       render: (v: string[]) => <code>{v.join(', ')}</code> },
-    { title: tr('operation'), key: 'operation',
+    { title: tr('operation'), key: 'operation', width: 160,
       render: (_: any, __: AllowlistItem, index: number) => (
         <Space size="small">
           <a onClick={() => handleEditAllow(form.allowlist[index], index)}>{tr('edit')}</a>
           <Popconfirm title={tr('deleteConfirm')} onConfirm={() => handleDeleteAllow(index)}
-            okText={tr('delete')} cancelText={tr('cancel')}>
+            cancelText={tr('cancel')}>
             <a style={{ color: '#ff4d4f' }}>{tr('delete')}</a>
           </Popconfirm>
         </Space>
@@ -549,13 +549,13 @@ const DataMaskingPage: React.FC = () => {
         <Card type="inner" size="small" title={tr('denyWords')}
           extra={<Button type="primary" size="small" onClick={handleAddWord}>{tr('addDenyWord')}</Button>}>
           <Table dataSource={wordList} columns={wordColumns as any} rowKey={(w: string) => w}
-            pagination={false} size="small" locale={{ emptyText: tr('noDenyWords') }} />
+            pagination={false} size="small" tableLayout="fixed" locale={{ emptyText: tr('noDenyWords') }} />
         </Card>
 
         <Card type="inner" size="small" title={tr('replaceRules')} style={{ marginTop: 16 }}
           extra={<Button type="primary" size="small" onClick={handleAddRule}>{tr('addRule')}</Button>}>
           <Table dataSource={form.rules} columns={ruleColumns as any} rowKey={(_, i) => String(i)}
-            pagination={false} size="small" locale={{ emptyText: tr('noReplaceRules') }} />
+            pagination={false} size="small" tableLayout="fixed" locale={{ emptyText: tr('noReplaceRules') }} />
         </Card>
 
         <Divider />
@@ -609,38 +609,39 @@ const DataMaskingPage: React.FC = () => {
                 {tr('toolDefCheck')}
               </Checkbox>
             </div>
-            <Card type="inner" size="small" title={tr('restoreAllowlist')} style={{ marginTop: 12 }}
-              extra={<Button type="primary" size="small" onClick={handleAddAllow}>{tr('addAllowlist')}</Button>}>
-              <Table dataSource={form.allowlist} columns={allowColumns as any} rowKey={(_, i) => String(i)}
-                pagination={false} size="small" locale={{ emptyText: tr('allowlistHint') }} />
-            </Card>
-
-            <div style={{ marginTop: 16, fontWeight: 500, marginBottom: 8 }}>{tr('limits')}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px 16px' }}>
-              <div>
-                <div style={{ marginBottom: 4 }}>{tr('maxCallBytes')}</div>
-                <InputNumber min={1} style={{ width: '100%' }} value={form.maxCallBytes}
-                  onChange={v => updateField('maxCallBytes', Number(v))} />
-              </div>
-              <div>
-                <div style={{ marginBottom: 4 }}>{tr('maxBufferBytes')}</div>
-                <InputNumber min={1} style={{ width: '100%' }} value={form.maxBufferBytes}
-                  onChange={v => updateField('maxBufferBytes', Number(v))} />
-              </div>
-              <div>
-                <div style={{ marginBottom: 4 }}>{tr('maxUnparsedBytes')}</div>
-                <InputNumber min={0} style={{ width: '100%' }} value={form.maxUnparsedBytes}
-                  onChange={v => updateField('maxUnparsedBytes', Number(v))} />
-              </div>
-              <div>
-                <div style={{ marginBottom: 4 }}>{tr('maxCalls')}</div>
-                <InputNumber min={1} style={{ width: '100%' }} value={form.maxCalls}
-                  onChange={v => updateField('maxCalls', Number(v))} />
-              </div>
-            </div>
-
           </div>
+        </div>
 
+        <Card type="inner" size="small" title={tr('restoreAllowlist')} style={{ marginTop: 12 }}
+          extra={<Button type="primary" size="small" onClick={handleAddAllow}>{tr('addAllowlist')}</Button>}>
+          <Table dataSource={form.allowlist} columns={allowColumns as any} rowKey={(_, i) => String(i)}
+            pagination={false} size="small" tableLayout="fixed" locale={{ emptyText: tr('allowlistHint') }} />
+        </Card>
+
+        <div style={{ maxWidth: 700 }}>
+          <div style={{ marginTop: 16, fontWeight: 500, marginBottom: 8 }}>{tr('limits')}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px 16px' }}>
+            <div>
+              <div style={{ marginBottom: 4 }}>{tr('maxCallBytes')}</div>
+              <InputNumber min={1} style={{ width: '100%' }} value={form.maxCallBytes}
+                onChange={v => updateField('maxCallBytes', Number(v))} />
+            </div>
+            <div>
+              <div style={{ marginBottom: 4 }}>{tr('maxBufferBytes')}</div>
+              <InputNumber min={1} style={{ width: '100%' }} value={form.maxBufferBytes}
+                onChange={v => updateField('maxBufferBytes', Number(v))} />
+            </div>
+            <div>
+              <div style={{ marginBottom: 4 }}>{tr('maxUnparsedBytes')}</div>
+              <InputNumber min={0} style={{ width: '100%' }} value={form.maxUnparsedBytes}
+                onChange={v => updateField('maxUnparsedBytes', Number(v))} />
+            </div>
+            <div>
+              <div style={{ marginBottom: 4 }}>{tr('maxCalls')}</div>
+              <InputNumber min={1} style={{ width: '100%' }} value={form.maxCalls}
+                onChange={v => updateField('maxCalls', Number(v))} />
+            </div>
+          </div>
         </div>
       </Card>
 

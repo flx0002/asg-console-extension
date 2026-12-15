@@ -304,7 +304,6 @@ const AiPiiGuardPage: React.FC = () => {
           <Popconfirm
             title={t('aiContentSec.piiGuard.deleteConfirm')}
             onConfirm={() => handleDeleteRule(index)}
-            okText={t('aiContentSec.piiGuard.delete')}
             cancelText={t('aiContentSec.cancel')}
           >
             <a style={{ color: '#ff4d4f' }}>{t('aiContentSec.piiGuard.delete')}</a>

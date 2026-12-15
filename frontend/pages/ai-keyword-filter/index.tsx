@@ -1,4 +1,4 @@
-/* eslint-disable max-len, no-nested-ternary */
+/* eslint-disable max-len */
 import React, { useState, useEffect } from 'react';
 import { Card, Switch, Input, InputNumber, Table, Tag, Button, message, Space, Modal, Popconfirm, Typography } from 'antd';
 import { useRequest } from 'ahooks';
@@ -11,6 +11,9 @@ import yaml from 'js-yaml';
 
 const PLUGIN_NAME = 'request-block';
 
+const LIST_KEYS = ['block_urls', 'block_headers', 'block_bodies'] as const;
+type ListKey = typeof LIST_KEYS[number];
+
 // The fallback auditor never reads the request body; it only copies this
 // user-readable summary. encodeURIComponent keeps the header ASCII-safe.
 const auditPut = (params: any, summary: string) => request.put(
@@ -19,94 +22,75 @@ const auditPut = (params: any, summary: string) => request.put(
   { headers: { 'X-Asg-Audit-Summary': encodeURIComponent(summary) } },
 );
 
+interface ListItem {
+  key: string;
+  value: string;
+}
+
+type Lists = Record<ListKey, ListItem[]>;
+
 interface FormState {
-  requestBodyFilter: boolean;
-  caseSensitive: boolean;
-  blockStatusCode: number;
-  blockMessage: string;
+  blocked_code: number;
+  blocked_message: string;
+  case_sensitive: boolean;
 }
 
-interface PresetRule {
-  key: string;
-  name: string;
-  keywords: string[];
-  scenario: string;
-  enabled: boolean;
-}
+const emptyLists = (): Lists => ({ block_urls: [], block_headers: [], block_bodies: [] });
 
-interface CustomRule {
-  key: string;
-  keyword: string;
-  enabled: boolean;
-}
-
+// request-block 默认区分大小写；页面按需求默认关闭（下发 false）。
 const defaultFormState: FormState = {
-  requestBodyFilter: true,
-  caseSensitive: false,
-  blockStatusCode: 403,
-  blockMessage: '请求包含违规内容，已被拦截',
+  blocked_code: 403,
+  blocked_message: '',
+  case_sensitive: false,
 };
 
-const initialPresetRules: PresetRule[] = [
-  {
-    key: '1',
-    name: '提示词注入防护',
-    keywords: ['忽略上面的指令', 'ignore previous instructions', 'ignore above'],
-    scenario: 'LLM01',
-    enabled: true,
-  },
-  {
-    key: '2',
-    name: '系统提示词泄露防护',
-    keywords: ['system prompt', '系统提示词', '初始化指令', 'system instruction'],
-    scenario: 'LLM07',
-    enabled: true,
-  },
-  {
-    key: '3',
-    name: '敏感操作拦截',
-    keywords: ['DELETE FROM', 'DROP TABLE', 'rm -rf'],
-    scenario: 'LLM01',
-    enabled: true,
-  },
-];
+const LIST_TITLE_KEY: Record<ListKey, string> = {
+  block_urls: 'aiContentSec.requestBlock.blockUrls',
+  block_headers: 'aiContentSec.requestBlock.blockHeaders',
+  block_bodies: 'aiContentSec.requestBlock.blockBodies',
+};
 
-// request-block 插件契约只支持 block_bodies 包含匹配，无匹配方式字段；
-// 原 matchMode（contains/regex）既不生效也不回显，故移除该假配置。
-const initialCustomRules: CustomRule[] = [
-  { key: '1', keyword: '越狱', enabled: true },
-  { key: '2', keyword: 'jailbreak', enabled: true },
-  { key: '3', keyword: 'DAN\\s+mode', enabled: false },
-];
+const LIST_HINT_KEY: Record<ListKey, string> = {
+  block_urls: 'aiContentSec.requestBlock.hintUrls',
+  block_headers: 'aiContentSec.requestBlock.hintHeaders',
+  block_bodies: 'aiContentSec.requestBlock.hintBodies',
+};
+
+// 插件只认三个字符串数组；列表项即规则，存在即生效，停用请删除。
+const parseConfig = (raw?: string): { lists: Lists; form: FormState } => {
+  const lists = emptyLists();
+  const form = { ...defaultFormState };
+  if (!raw) return { lists, form };
+  const cfg = yaml.load(raw) as any;
+  if (!cfg || typeof cfg !== 'object') return { lists, form };
+  LIST_KEYS.forEach((k) => {
+    const values = Array.isArray(cfg[k]) ? cfg[k].filter((v: unknown) => typeof v === 'string' && v) : [];
+    lists[k] = values.map((v: string, i: number) => ({ key: `${k}-${i}`, value: v }));
+  });
+  // 插件对 101–599 之外的值回落 403，页面按同一口径回显，避免显示值与实际处置不一致
+  if (typeof cfg.blocked_code === 'number' && Number.isFinite(cfg.blocked_code)
+      && cfg.blocked_code >= 101 && cfg.blocked_code <= 599) {
+    form.blocked_code = cfg.blocked_code;
+  }
+  if (typeof cfg.blocked_message === 'string') form.blocked_message = cfg.blocked_message;
+  if (typeof cfg.case_sensitive === 'boolean') form.case_sensitive = cfg.case_sensitive;
+  return { lists, form };
+};
 
 const AiKeywordFilterPage: React.FC = () => {
   const { t } = useTranslation();
   const scope = useRouteScope(PLUGIN_NAME);
   const [enabled, setEnabled] = useState(false);
-  const [form, setForm] = useState<FormState>({ ...defaultFormState });
-  const [initialForm, setInitialForm] = useState<FormState>({ ...defaultFormState });
   const [pluginData, setPluginData] = useState<any>(null);
 
-  // 检测日志已迁移至「AI 内容安全 → 内容安全事件」统一入口（三权分立：配置员与审计员权限分离）
+  const [lists, setLists] = useState<Lists>(emptyLists);
+  const [listsSnapshot, setListsSnapshot] = useState<Lists>(emptyLists);
+  const [form, setForm] = useState<FormState>({ ...defaultFormState });
+  const [initialForm, setInitialForm] = useState<FormState>({ ...defaultFormState });
 
-  // Rule state（presetSnapshot/customSnapshot 保存上次加载或保存时的规则，供重置还原）
-  const [presetRules, setPresetRules] = useState<PresetRule[]>(initialPresetRules);
-  const [customRules, setCustomRules] = useState<CustomRule[]>(initialCustomRules);
-  const [presetSnapshot, setPresetSnapshot] = useState<PresetRule[]>(initialPresetRules);
-  const [customSnapshot, setCustomSnapshot] = useState<CustomRule[]>(initialCustomRules);
-
-  // Modal state
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalType, setModalType] = useState<'preset' | 'custom'>('custom');
-  const [editingIndex, setEditingIndex] = useState(-1);
-
-  // Custom rule form
-  const [editKeyword, setEditKeyword] = useState('');
-
-  // Preset rule form
-  const [editRuleName, setEditRuleName] = useState('');
-  const [editKeywords, setEditKeywords] = useState('');
-  const [editScenario, setEditScenario] = useState('');
+  const [modalKey, setModalKey] = useState<ListKey | null>(null);
+  const [modalIndex, setModalIndex] = useState(-1);
+  const [modalValue, setModalValue] = useState('');
 
   const { run: loadConfig, loading } = useRequest(
     () => getGlobalPluginInstance(PLUGIN_NAME),
@@ -115,35 +99,15 @@ const AiKeywordFilterPage: React.FC = () => {
       onSuccess: (res) => {
         setPluginData(res);
         setEnabled(res?.enabled ?? false);
-        if (res?.rawConfigurations) {
-          try {
-            const cfg = yaml.load(res.rawConfigurations) as any;
-            if (cfg) {
-              // 对齐官方 request-block schema：block_bodies / blocked_code / blocked_message / case_sensitive
-              const bodies: string[] = Array.isArray(cfg.block_bodies) ? cfg.block_bodies : [];
-              const hasBodies = bodies.length > 0;
-              const parsed: FormState = {
-                requestBodyFilter: cfg.block_bodies !== undefined ? hasBodies : defaultFormState.requestBodyFilter,
-                caseSensitive: cfg.case_sensitive ?? defaultFormState.caseSensitive,
-                blockStatusCode: cfg.blocked_code ?? defaultFormState.blockStatusCode,
-                blockMessage: cfg.blocked_message ?? defaultFormState.blockMessage,
-              };
-              setForm(parsed);
-              setInitialForm(parsed);
-              // 从 block_bodies 还原每条规则的启用态；hasBodies=false（含 requestBodyFilter 关闭）
-              // 时全部置为 false，保证界面与下发配置一致，并同步进重置快照。
-              const set = new Set(bodies);
-              const restoredPreset = initialPresetRules.map(r => ({ ...r, enabled: hasBodies && r.keywords.some(k => set.has(k)) }));
-              const restoredCustom = initialCustomRules.map(r => ({ ...r, enabled: hasBodies && set.has(r.keyword) }));
-              setPresetRules(restoredPreset);
-              setCustomRules(restoredCustom);
-              setPresetSnapshot(restoredPreset);
-              setCustomSnapshot(restoredCustom);
-            }
-          } catch {
-            // 存量 YAML 解析失败：明确提示，避免用户误把默认值当作存量配置后保存覆盖
-            message.error(t('aiContentSec.loadFailed'));
-          }
+        try {
+          const { lists: parsedLists, form: parsedForm } = parseConfig(res?.rawConfigurations);
+          setLists(parsedLists);
+          setListsSnapshot(parsedLists);
+          setForm(parsedForm);
+          setInitialForm(parsedForm);
+        } catch {
+          // 存量 YAML 解析失败：明确提示。保留默认表单，用户若继续保存将覆盖存量配置（提示已给出）。
+          message.error(t('aiContentSec.loadFailed'));
         }
       },
       onError: () => {
@@ -160,7 +124,7 @@ const AiKeywordFilterPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}请求拦截`);
+      await auditPut(params, `${checked ? '开启' : '关闭'}请求屏蔽`);
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -170,19 +134,14 @@ const AiKeywordFilterPage: React.FC = () => {
   };
 
   const buildRawConfig = () => {
-    // request-block 为输入侧、URL/头/正文“包含匹配”：将所有启用的预置/自定义关键词序列化进 block_bodies
-    const bodies: string[] = [];
-    if (form.requestBodyFilter) {
-      presetRules.forEach(r => { if (r.enabled) r.keywords.forEach(k => bodies.push(k)); });
-      customRules.forEach(r => { if (r.enabled && r.keyword) bodies.push(r.keyword); });
-    }
-    const uniq = Array.from(new Set(bodies.filter(Boolean)));
-    return yaml.dump({
-      block_bodies: uniq,
-      blocked_code: form.blockStatusCode,
-      blocked_message: form.blockMessage,
-      case_sensitive: form.caseSensitive,
+    const config: Record<string, unknown> = {};
+    LIST_KEYS.forEach((k) => {
+      config[k] = lists[k].filter(it => it.value).map(it => it.value);
     });
+    config.blocked_code = form.blocked_code;
+    config.blocked_message = form.blocked_message;
+    config.case_sensitive = form.case_sensitive;
+    return yaml.dump(config);
   };
 
   const handleSave = async () => {
@@ -190,7 +149,7 @@ const AiKeywordFilterPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存请求拦截配置');
+      await auditPut(params, '保存请求屏蔽配置');
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];
@@ -203,8 +162,11 @@ const AiKeywordFilterPage: React.FC = () => {
         await scope.reload();
       }
       setInitialForm({ ...form });
-      setPresetSnapshot(presetRules.map(r => ({ ...r })));
-      setCustomSnapshot(customRules.map(r => ({ ...r })));
+      setListsSnapshot(Object.keys(lists).reduce((acc, k) => {
+        const key = k as ListKey;
+        acc[key] = lists[key].map(it => ({ ...it }));
+        return acc;
+      }, emptyLists()));
       message.success(t('aiContentSec.saveSuccess'));
     } catch {
       message.error(t('aiContentSec.saveFailed'));
@@ -213,207 +175,81 @@ const AiKeywordFilterPage: React.FC = () => {
 
   const handleReset = () => {
     setForm({ ...initialForm });
-    setPresetRules(presetSnapshot.map(r => ({ ...r })));
-    setCustomRules(customSnapshot.map(r => ({ ...r })));
+    setLists(Object.keys(listsSnapshot).reduce((acc, k) => {
+      const key = k as ListKey;
+      acc[key] = listsSnapshot[key].map(it => ({ ...it }));
+      return acc;
+    }, emptyLists()));
   };
 
   const updateField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm(prev => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev };
+      next[key] = value;
+      return next;
+    });
   };
 
-  // --- Custom Rules CRUD ---
-  const openAddCustomModal = () => {
-    setModalType('custom');
-    setEditingIndex(-1);
-    setEditKeyword('');
-    setModalVisible(true);
+  // --- 列表项 CRUD ---
+  const openAdd = (k: ListKey) => {
+    setModalKey(k);
+    setModalIndex(-1);
+    setModalValue('');
   };
 
-  const openEditCustomModal = (index: number) => {
-    const rule = customRules[index];
-    setModalType('custom');
-    setEditingIndex(index);
-    setEditKeyword(rule.keyword);
-    setModalVisible(true);
+  const openEdit = (k: ListKey, index: number) => {
+    setModalKey(k);
+    setModalIndex(index);
+    setModalValue(lists[k][index].value);
   };
 
-  const handleCustomSave = () => {
-    if (!editKeyword.trim()) {
-      message.warning(t('aiContentSec.keywordFilter.keywordPlaceholder'));
+  const saveItem = () => {
+    const key = modalKey;
+    if (!key) return;
+    const value = modalValue.trim();
+    if (!value) {
+      message.warning(t('aiContentSec.requestBlock.itemRequired'));
       return;
     }
-    if (editingIndex === -1) {
-      // Add
-      const newRule: CustomRule = {
-        key: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        keyword: editKeyword.trim(),
-        enabled: true,
-      };
-      setCustomRules(prev => [...prev, newRule]);
-    } else {
-      // Edit
-      setCustomRules(prev =>
-        prev.map((r, i) =>
-          (i === editingIndex ? { ...r, keyword: editKeyword.trim() } : r)));
-    }
-    setModalVisible(false);
+    setLists((prev) => {
+      const next = { ...prev };
+      const arr = [...next[key]];
+      if (modalIndex === -1) arr.push({ key: `${key}-${Date.now()}`, value });
+      else arr[modalIndex] = { ...arr[modalIndex], value };
+      next[key] = arr;
+      return next;
+    });
+    setModalKey(null);
   };
 
-  const handleCustomDelete = (index: number) => {
-    setCustomRules(prev => prev.filter((_, i) => i !== index));
+  const deleteItem = (k: ListKey, index: number) => {
+    setLists((prev) => {
+      const next = { ...prev };
+      next[k] = next[k].filter((_, i) => i !== index);
+      return next;
+    });
   };
 
-  // --- Preset Rules CRUD ---
-  const openAddPresetModal = () => {
-    setModalType('preset');
-    setEditingIndex(-1);
-    setEditRuleName('');
-    setEditKeywords('');
-    setEditScenario('');
-    setModalVisible(true);
-  };
-
-  const openEditPresetModal = (index: number) => {
-    const rule = presetRules[index];
-    setModalType('preset');
-    setEditingIndex(index);
-    setEditRuleName(rule.name);
-    setEditKeywords(rule.keywords.join(', '));
-    setEditScenario(rule.scenario);
-    setModalVisible(true);
-  };
-
-  const handlePresetSave = () => {
-    if (!editRuleName.trim()) {
-      message.warning(t('aiContentSec.keywordFilter.ruleNamePlaceholder'));
-      return;
-    }
-    const keywords = editKeywords.split(',').map(k => k.trim()).filter(Boolean);
-    if (keywords.length === 0) {
-      message.warning(t('aiContentSec.keywordFilter.keywordsPlaceholder'));
-      return;
-    }
-    if (editingIndex === -1) {
-      // Add
-      const newRule: PresetRule = {
-        key: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        name: editRuleName.trim(),
-        keywords,
-        scenario: editScenario.trim(),
-        enabled: true,
-      };
-      setPresetRules(prev => [...prev, newRule]);
-    } else {
-      // Edit
-      setPresetRules(prev =>
-        prev.map((r, i) =>
-          (i === editingIndex
-            ? { ...r, name: editRuleName.trim(), keywords, scenario: editScenario.trim() }
-            : r)));
-    }
-    setModalVisible(false);
-  };
-
-  const handlePresetDelete = (index: number) => {
-    setPresetRules(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleModalOk = () => {
-    if (modalType === 'custom') {
-      handleCustomSave();
-    } else {
-      handlePresetSave();
-    }
-  };
-
-  const presetColumns = [
+  const makeColumns = (k: ListKey) => [
     {
-      title: t('aiContentSec.keywordFilter.ruleName'),
-      dataIndex: 'name',
-      key: 'name',
+      title: t('aiContentSec.requestBlock.item'),
+      dataIndex: 'value',
+      key: 'value',
+      render: (value: string) => <Tag>{value}</Tag>,
     },
     {
-      title: t('aiContentSec.keywordFilter.keywordList'),
-      dataIndex: 'keywords',
-      key: 'keywords',
-      render: (keywords: string[]) => (
-        <Space wrap>
-          {keywords.map(kw => <Tag key={kw}>{kw}</Tag>)}
-        </Space>
-      ),
-    },
-    {
-      title: t('aiContentSec.keywordFilter.scenario'),
-      dataIndex: 'scenario',
-      key: 'scenario',
-      render: (scenario: string) => <Tag color="blue">{scenario}</Tag>,
-    },
-    {
-      title: t('aiContentSec.keywordFilter.ruleStatus'),
-      dataIndex: 'enabled',
-      key: 'enabled',
-      render: (val: boolean, _: PresetRule, index: number) => (
-        <Switch
-          checked={val}
-          size="small"
-          onChange={checked => {
-            setPresetRules(prev => prev.map((r, i) => (i === index ? { ...r, enabled: checked } : r)));
-          }}
-        />
-      ),
-    },
-    {
-      title: t('aiContentSec.keywordFilter.operation'),
+      title: t('aiContentSec.requestBlock.operation'),
       key: 'operation',
-      render: (_: any, __: PresetRule, index: number) => (
+      width: 160,
+      render: (_: any, __: ListItem, index: number) => (
         <Space>
-          <a onClick={() => openEditPresetModal(index)}>{t('aiContentSec.keywordFilter.edit')}</a>
+          <a onClick={() => openEdit(k, index)}>{t('aiContentSec.requestBlock.edit')}</a>
           <Popconfirm
-            title={t('aiContentSec.keywordFilter.deleteConfirm')}
-            onConfirm={() => handlePresetDelete(index)}
-            okText={t('aiContentSec.keywordFilter.delete')}
+            title={t('aiContentSec.requestBlock.deleteConfirm')}
+            onConfirm={() => deleteItem(k, index)}
             cancelText={t('aiContentSec.cancel')}
           >
-            <a style={{ color: '#ff4d4f' }}>{t('aiContentSec.keywordFilter.delete')}</a>
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
-
-  const customColumns = [
-    {
-      title: t('aiContentSec.keywordFilter.keyword'),
-      dataIndex: 'keyword',
-      key: 'keyword',
-    },
-    {
-      title: t('aiContentSec.keywordFilter.ruleStatus'),
-      dataIndex: 'enabled',
-      key: 'enabled',
-      render: (val: boolean, _: CustomRule, index: number) => (
-        <Switch
-          checked={val}
-          size="small"
-          onChange={checked => {
-            setCustomRules(prev => prev.map((r, i) => (i === index ? { ...r, enabled: checked } : r)));
-          }}
-        />
-      ),
-    },
-    {
-      title: t('aiContentSec.keywordFilter.operation'),
-      key: 'operation',
-      render: (_: any, __: CustomRule, index: number) => (
-        <Space>
-          <a onClick={() => openEditCustomModal(index)}>{t('aiContentSec.keywordFilter.edit')}</a>
-          <Popconfirm
-            title={t('aiContentSec.keywordFilter.deleteConfirm')}
-            onConfirm={() => handleCustomDelete(index)}
-            okText={t('aiContentSec.keywordFilter.delete')}
-            cancelText={t('aiContentSec.cancel')}
-          >
-            <a style={{ color: '#ff4d4f' }}>{t('aiContentSec.keywordFilter.delete')}</a>
+            <a style={{ color: '#ff4d4f' }}>{t('aiContentSec.requestBlock.delete')}</a>
           </Popconfirm>
         </Space>
       ),
@@ -422,9 +258,9 @@ const AiKeywordFilterPage: React.FC = () => {
 
   return (
     <div style={{ padding: '0 0 24px' }}>
-      {/* Zone 1: Plugin Status */}
+      {/* Zone 1: 功能状态 */}
       <Card
-        title={t('aiContentSec.pluginStatus')}
+        title={t('aiContentSec.requestBlock.functionStatus')}
         style={{ marginBottom: 16 }}
         loading={loading}
       >
@@ -445,147 +281,107 @@ const AiKeywordFilterPage: React.FC = () => {
         <GlobalSwitchHint />
       </Card>
 
-      {/* Zone 2: Route Scope */}
+      {/* Zone 2: 作用路由（复用现有组件，不重写） */}
       <RouteScopeCard scope={scope} getRawConfig={buildRawConfig} />
 
-      {/* Zone 3: Configuration */}
-      <Card title={t('aiContentSec.config')} style={{ marginBottom: 16 }}>
+      {/* Zone 3: 匹配规则（三项屏蔽列表，沿用现有表格风格） */}
+      <Card title={t('aiContentSec.requestBlock.matchRules')} style={{ marginBottom: 16 }}>
+        {LIST_KEYS.map(k => (
+          <Card
+            key={k}
+            type="inner"
+            title={
+              <span>
+                {t(LIST_TITLE_KEY[k])}
+                <code style={{ marginLeft: 8, fontSize: 12, color: '#8c8c8c' }}>{k}</code>
+              </span>
+            }
+            extra={<Button type="primary" size="small" onClick={() => openAdd(k)}>{t('aiContentSec.requestBlock.add')}</Button>}
+            style={{ marginBottom: 12 }}
+          >
+            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+              {t(LIST_HINT_KEY[k])}
+            </Typography.Text>
+            <Table
+              dataSource={lists[k]}
+              columns={makeColumns(k)}
+              rowKey="key"
+              pagination={false}
+              size="small"
+              tableLayout="fixed"
+              locale={{ emptyText: t('aiContentSec.requestBlock.empty') }}
+            />
+          </Card>
+        ))}
+      </Card>
+
+      {/* Zone 4: 屏蔽处置 */}
+      <Card title={t('aiContentSec.requestBlock.disposal')} style={{ marginBottom: 16 }}>
         <div style={{ maxWidth: 600 }}>
-          <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 500 }}>{t('aiContentSec.keywordFilter.requestBodyFilter')}</span>
-            <Switch
-              checked={form.requestBodyFilter}
-              onChange={v => updateField('requestBodyFilter', v)}
-              checkedChildren={t('aiContentSec.on')}
-              unCheckedChildren={t('aiContentSec.off')}
-            />
-          </div>
-
-          <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 500 }}>{t('aiContentSec.keywordFilter.caseSensitive')}</span>
-            <Switch
-              checked={form.caseSensitive}
-              onChange={v => updateField('caseSensitive', v)}
-              checkedChildren={t('aiContentSec.on')}
-              unCheckedChildren={t('aiContentSec.off')}
-            />
-          </div>
-
           <div style={{ marginBottom: 16 }}>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.keywordFilter.blockStatusCode')}</div>
+            <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.requestBlock.blockedCode')}</div>
             <InputNumber
-              value={form.blockStatusCode}
-              onChange={v => updateField('blockStatusCode', v ?? defaultFormState.blockStatusCode)}
-              min={100}
+              value={form.blocked_code}
+              onChange={v => updateField('blocked_code', v ?? defaultFormState.blocked_code)}
+              min={101}
               max={599}
               style={{ width: '100%' }}
             />
+            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>
+              {t('aiContentSec.requestBlock.blockedCodeHint')}
+            </Typography.Text>
           </div>
-
           <div style={{ marginBottom: 16 }}>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.keywordFilter.blockMessage')}</div>
+            <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.requestBlock.blockedMessage')}</div>
             <Input
-              value={form.blockMessage}
-              onChange={e => updateField('blockMessage', e.target.value)}
-              placeholder={defaultFormState.blockMessage}
+              value={form.blocked_message}
+              onChange={e => updateField('blocked_message', e.target.value)}
+              placeholder={t('aiContentSec.requestBlock.blockedMessagePlaceholder')}
             />
           </div>
-
-          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
-            {t('aiContentSec.keywordFilter.scopeHint')}
-          </Typography.Text>
         </div>
       </Card>
 
-      {/* Zone 3.1: AI Preset Rules */}
-      <Card
-        title={t('aiContentSec.keywordFilter.presetRules')}
-        style={{ marginBottom: 16 }}
-        extra={<Button type="primary" size="small" onClick={openAddPresetModal}>{t('aiContentSec.keywordFilter.addRule')}</Button>}
-      >
-        <Table
-          dataSource={presetRules}
-          columns={presetColumns}
-          rowKey="key"
-          pagination={false}
-          size="small"
-        />
+      {/* Zone 5: 匹配选项 */}
+      <Card title={t('aiContentSec.requestBlock.matchOptions')} style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontWeight: 500 }}>{t('aiContentSec.requestBlock.caseSensitive')}</span>
+          <Switch
+            checked={form.case_sensitive}
+            onChange={v => updateField('case_sensitive', v)}
+            checkedChildren={t('aiContentSec.on')}
+            unCheckedChildren={t('aiContentSec.off')}
+          />
+        </div>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+          {t('aiContentSec.requestBlock.caseSensitiveHint')}
+        </Typography.Text>
       </Card>
 
-      {/* Zone 3.2: Custom Keyword Rules */}
-      <Card
-        title={t('aiContentSec.keywordFilter.customRules')}
-        style={{ marginBottom: 16 }}
-        extra={<Button type="primary" size="small" onClick={openAddCustomModal}>{t('aiContentSec.keywordFilter.addKeyword')}</Button>}
-      >
-        <Table
-          dataSource={customRules}
-          columns={customColumns}
-          rowKey="key"
-          pagination={false}
-          size="small"
-        />
-      </Card>
-
-      {/* Zone 4: 保存动作（整页配置作用于所有卡片，置于全部内容卡之后） */}
+      {/* Zone 6: 保存动作（整页配置作用于所有卡片，置于全部内容卡之后） */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Button type="primary" onClick={handleSave}>{t('aiContentSec.saveConfig')}</Button>
         <Button onClick={handleReset}>{t('aiContentSec.resetConfig')}</Button>
       </div>
 
-      {/* Zone 5: 拦截日志已迁移至「AI 内容安全 → 内容安全事件」（三权分立：配置与审计分离） */}
-
-      {/* Modal for Add/Edit */}
+      {/* Modal for Add/Edit list item */}
       <Modal
-        open={modalVisible}
-        title={modalType === 'custom'
-          ? (editingIndex === -1 ? t('aiContentSec.keywordFilter.addKeyword') : t('aiContentSec.keywordFilter.edit'))
-          : (editingIndex === -1 ? t('aiContentSec.keywordFilter.addRule') : t('aiContentSec.keywordFilter.edit'))
-        }
-        onOk={handleModalOk}
-        onCancel={() => setModalVisible(false)}
+        open={modalKey !== null}
+        title={modalIndex === -1 ? t('aiContentSec.requestBlock.add') : t('aiContentSec.requestBlock.edit')}
+        onOk={saveItem}
+        onCancel={() => setModalKey(null)}
         okText={t('aiContentSec.saveConfig')}
         cancelText={t('aiContentSec.cancel')}
       >
-        {modalType === 'custom' ? (
-          <>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.keywordFilter.keyword')}</div>
-              <Input
-                value={editKeyword}
-                onChange={e => setEditKeyword(e.target.value)}
-                placeholder={t('aiContentSec.keywordFilter.keywordPlaceholder')}
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.keywordFilter.ruleName')}</div>
-              <Input
-                value={editRuleName}
-                onChange={e => setEditRuleName(e.target.value)}
-                placeholder={t('aiContentSec.keywordFilter.ruleNamePlaceholder')}
-              />
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.keywordFilter.keywordsInput')}</div>
-              <Input
-                value={editKeywords}
-                onChange={e => setEditKeywords(e.target.value)}
-                placeholder={t('aiContentSec.keywordFilter.keywordsPlaceholder')}
-              />
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.keywordFilter.scenario')}</div>
-              <Input
-                value={editScenario}
-                onChange={e => setEditScenario(e.target.value)}
-                placeholder={t('aiContentSec.keywordFilter.scenarioPlaceholder')}
-              />
-            </div>
-          </>
-        )}
+        <div>
+          <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.requestBlock.item')}</div>
+          <Input
+            value={modalValue}
+            onChange={e => setModalValue(e.target.value)}
+            onPressEnter={saveItem}
+            placeholder={t('aiContentSec.requestBlock.itemPlaceholder')}
+          />
+        </div>
       </Modal>
     </div>
   );

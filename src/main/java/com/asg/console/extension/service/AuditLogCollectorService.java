@@ -315,6 +315,128 @@ public class AuditLogCollectorService {
     }
 
     /**
+     * Fallback for requests short-circuited by request-block in the header phase (URL / Header
+     * matches): ai-agent-guard never ran, so ai_log is "-" and neither agent_guard_audit nor any
+     * raw per-plugin event exists. Envoy still emits response_code_details with the plugin's
+     * {@code request-block.*blocked} marker -- an objective field independent of any filter
+     * execution. Derive one "interception happened" fact event from it.
+     *
+     * <p>Only the objective fact is recorded (who / when / what / result). Hit keywords and rule
+     * names are intentionally absent: request-block rejects before the body is read, so those
+     * values are unknowable. The detail panel hides those fields for this source.
+     *
+     * <p>Called only when both the agent_guard_audit path and the raw-event fallback produced
+     * nothing, so a single request can never be written twice by two paths. The event_id is
+     * derived deterministically from request_id, which is unique per request, so repeated
+     * collection cycles are idempotent (also guarded by seenEventIds + sink eventId dedup).
+     */
+    private boolean processRequestBlockFallback(JSONObject accessLog) {
+        String details = accessLog.getString("response_code_details");
+        if (details == null) {
+            return false;
+        }
+        // Tight marker: only the two exact request-block rejection details. A loose
+        // contains("request-block") && contains("blocked") could misreport another filter
+        // whose detail happens to mention the plugin; prefix match covers all url match
+        // modes (keyword / exact / regexp) while staying specific to request-block.
+        boolean rbRejection = details.contains("request-block.url_blocked.")
+            || details.contains("request-block.body_blocked");
+        if (!rbRejection) {
+            return false;
+        }
+
+        String requestId = accessLog.getString("request_id");
+        if (requestId == null || requestId.isEmpty()) {
+            return false;
+        }
+        String eventId = "rb_" + requestId;
+        if (seenEventIds.contains(eventId)) {
+            return false;
+        }
+
+        long timestampMs = System.currentTimeMillis();
+        String startTime = accessLog.getString("start_time");
+        if (startTime != null && !startTime.isEmpty()) {
+            try {
+                timestampMs = Instant.parse(startTime).toEpochMilli();
+            } catch (Exception ignored) {
+                // keep wall-clock time when the access log timestamp is not ISO-8601
+            }
+        }
+
+        // Preserve session continuity when the access log carries an agent session id.
+        String sessionId = accessLog.getString("x-agent-session-id");
+        if (sessionId == null || sessionId.trim().isEmpty()) {
+            sessionId = "degraded_" + Instant.ofEpochMilli(timestampMs)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("yyyyMMdd_HH"));
+        }
+
+        JSONObject event = new JSONObject();
+        event.put("type", "keyword_block");
+        event.put("severity", "high");
+        event.put("source", "request-block");
+        event.put("score", 90);
+        event.put("detail", "请求内容命中拦截策略，请求被屏蔽");
+        event.put("direction", "request");
+        event.put("rule_name", "keyword-filter");
+        event.put("rule_group", "request-block");
+        event.put("match_method", "contains");
+        event.put("blocked", true);
+        event.put("timestamp_ms", timestampMs);
+        com.alibaba.fastjson.JSONArray events = new com.alibaba.fastjson.JSONArray();
+        events.add(event);
+
+        JSONObject audit = new JSONObject();
+        audit.put("event_id", eventId);
+        audit.put("request_id", requestId);
+        audit.put("timestamp", timestampMs / 1000L);
+        audit.put("timestamp_ms", timestampMs);
+        audit.put("session_id", sessionId);
+        audit.put("mode", "degraded");
+        audit.put("events", events);
+        audit.put("blocked", true);
+        audit.put("high_risk", true);
+        audit.put("record_types", new String[]{"degraded", "blocked", "security_event"});
+        audit.put("identity_trusted", false);
+        audit.put("user_id", "untrusted_anonymous");
+        audit.put("user_name", "匿名用户");
+        audit.put("user_dept", "unknown");
+        audit.put("user_role", "guest");
+        audit.put("source_ip", stripPort(accessLog.getString("downstream_remote_address")));
+        String userAgent = accessLog.getString("user_agent");
+        if (userAgent != null && !userAgent.isEmpty()) {
+            audit.put("user_agent", userAgent);
+        }
+        try {
+            String responseCode = accessLog.getString("response_code");
+            if (responseCode != null && !responseCode.isEmpty()) {
+                audit.put("response_status", Integer.parseInt(responseCode.trim()));
+            }
+        } catch (NumberFormatException ignored) {
+            // keep response_status absent when the access log has no numeric code
+        }
+
+        String finalJson = audit.toJSONString();
+        auditChainService.writeAuditLog(finalJson, eventId, sessionId, timestampMs,
+            "untrusted_anonymous", false, "");
+
+        if (seenEventIds.size() >= DEDUP_SET_MAX) {
+            int toRemove = DEDUP_SET_MAX / 2;
+            Set<String> snapshot = new HashSet<>(seenEventIds);
+            int removed = 0;
+            for (String id : snapshot) {
+                seenEventIds.remove(id);
+                if (++removed >= toRemove) {
+                    break;
+                }
+            }
+        }
+        seenEventIds.add(eventId);
+        return true;
+    }
+
+    /**
      * Parse a single gateway access log line, extract agent_guard_audit, write to Redis.
      *
      * @return true if an audit entry was written, false otherwise
@@ -332,15 +454,17 @@ public class AuditLogCollectorService {
         }
 
         String aiLogStr = accessLog.getString("ai_log");
-        if (aiLogStr == null || aiLogStr.isEmpty()) {
-            return false;
+        if (aiLogStr == null || aiLogStr.isEmpty() || "-".equals(aiLogStr)) {
+            // ai_log is absent/"-" when a plugin short-circuited before any audit writer ran.
+            // Fall back to the objective response_code_details marker (request-block).
+            return processRequestBlockFallback(accessLog);
         }
 
         JSONObject aiLog;
         try {
             aiLog = JSON.parseObject(aiLogStr);
         } catch (Exception e) {
-            return false;
+            return processRequestBlockFallback(accessLog);
         }
 
         String auditJsonStr = aiLog.getString("agent_guard_audit");
@@ -350,7 +474,13 @@ public class AuditLogCollectorService {
             // plugins still emitted their raw events to ai_log; synthesize an audit
             // record from those so interception stays observable regardless of the
             // filter chain position.
-            return processRawSecurityEvents(accessLog, aiLog);
+            if (processRawSecurityEvents(accessLog, aiLog)) {
+                return true;
+            }
+            // request-block writes no raw event key; only response_code_details carries its
+            // interception marker. Reached only when no raw event produced an audit entry,
+            // so it cannot duplicate the raw-event or agent_guard_audit paths.
+            return processRequestBlockFallback(accessLog);
         }
 
         JSONObject audit;

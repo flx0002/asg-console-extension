@@ -156,10 +156,23 @@ export const renderEventDetail = (record: any, event?: any, zh = true): React.Re
     ['处置结果', <Tag color={DISPOSITION_COLOR[d]}>{fieldText('action', d, zh)}</Tag>],
     ['事件描述', e.detail || '-'],
   ];
+
+  // request-block 在 header 阶段短路，审计事件只有客观拦截事实：读不到命中词、判断原因、
+  // 命中片段与检测模式（见插件 event.go collectRequestBlockEvent）。这 4 个字段对该来源
+  // 恒定为空，静态隐藏，避免用 "-" 误导为"有值但未产出"。其他来源（提示注入/PII/脱敏等）
+  // 这些字段有真实内容，保持完整展示；白名单内为空仍显示 "-"，不按值隐藏，以保留
+  // "本该有值却没产出"的诊断信号。
+  const HIDDEN_FOR_REQUEST_BLOCK = new Set([
+    '命中内容（输入原文）', '判断原因', '命中片段', '检测模式',
+  ]);
+  const visibleItems = e.source === 'request-block'
+    ? items.filter(([label]) => !HIDDEN_FOR_REQUEST_BLOCK.has(label))
+    : items;
+
   return (
     <div>
       <Descriptions bordered size="small" column={1} style={{ maxWidth: 720 }}>
-        {items.map(([label, value]) => (
+        {visibleItems.map(([label, value]) => (
           <Descriptions.Item key={label} label={label}>
             {typeof value === 'string' && value.length > 40
               ? <span style={LONG_TEXT}>{value}</span>
