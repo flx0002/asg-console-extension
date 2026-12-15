@@ -1119,6 +1119,8 @@
     },
     "responseDetectHint": "开启后可对上游模型返回内容进行护栏复检"
   },
+  "asgTopbar.backupRestore": "备份与恢复",
+  "asgTopbar.languageSwitch": "切换中英文",
   "menu.configVersion": "配置备份与恢复",
   "menu.configVersionCenter": "配置备份与恢复",
   "configVersion.title": "整机配置快照",

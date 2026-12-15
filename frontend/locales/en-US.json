@@ -1120,6 +1120,8 @@
     },
     "responseDetectHint": "Enable to also guard upstream model responses"
   },
+  "asgTopbar.backupRestore": "Backup & Restore",
+  "asgTopbar.languageSwitch": "Switch language",
   "menu.configVersion": "Config Backup & Restore",
   "menu.configVersionCenter": "Config Backup & Restore",
   "configVersion.title": "Whole-Machine Config Snapshots",
