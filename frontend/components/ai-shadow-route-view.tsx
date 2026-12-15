@@ -60,8 +60,11 @@ const AiShadowRouteAdmissionPage: React.FC<AiShadowRouteAdmissionProps> = ({ ena
     if (!drawerRow) return;
     setSaving(true);
     try {
+      // 该路由原本关闭着请求认证时，保存名单会把它一并打开（准入页的写入语义=开启管控），
+      // 这个副作用必须在提示里说明，否则用户会以为"只改了名单"。
+      const wasAuthDisabled = drawerRow.authEnabled === false;
       await replaceAiShadowConsumers({ routeName: drawerRow.routeName, consumerNames: checked });
-      message.success(t('aiShadow.drawerSaved'));
+      message.success(wasAuthDisabled ? t('aiShadow.drawerSavedAuthEnabled') : t('aiShadow.drawerSaved'));
       setDrawerRow(null);
       refresh();
       refreshConsumers();

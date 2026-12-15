@@ -42,10 +42,11 @@ public class AsgServiceBeansConfiguration {
             ConsumerService consumerService, AiRouteService aiRouteService,
             AuditChainService auditChainService, AiShadowDnsPolicyService aiShadowDnsPolicyService,
             AiShadowDetectEventRepository aiShadowDetectEventRepository,
-            AiShadowAuthorizedDomainRepository aiShadowAuthorizedDomainRepository) {
+            AiShadowAuthorizedDomainRepository aiShadowAuthorizedDomainRepository,
+            KubernetesClientService kubernetesClientService) {
         return new AiShadowServiceImpl(wasmPluginInstanceService, consumerService, aiRouteService, null,
             auditChainService, aiShadowDnsPolicyService, aiShadowDetectEventRepository,
-            aiShadowAuthorizedDomainRepository);
+            aiShadowAuthorizedDomainRepository, kubernetesClientService);
     }
 
     @Bean

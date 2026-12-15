@@ -279,6 +279,7 @@
     "drawerHint": "Checked callers may use the models covered by this route.",
     "drawerSave": "Save",
     "drawerSaved": "Authorization updated",
+    "drawerSavedAuthEnabled": "Authorization updated; request authentication has been enabled for this route",
     "drawerEmptyWarn": "Checking nobody falls back to default deny: every identified caller will be rejected.",
     "expandNoCaller": "No calls recorded for this route",
     "callersUnauthorized": "Unauthorized",

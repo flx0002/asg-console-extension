@@ -64,6 +64,7 @@ import com.alibaba.higress.sdk.model.ai.AiRoute;
 import com.alibaba.higress.sdk.model.consumer.AllowList;
 import com.alibaba.higress.sdk.model.consumer.AllowListOperation;
 import com.alibaba.higress.sdk.service.WasmPluginInstanceService;
+import com.alibaba.higress.sdk.service.kubernetes.KubernetesClientService;
 import com.asg.console.extension.constant.AsgPluginConstants;
 import com.alibaba.higress.sdk.service.ai.AiRouteService;
 import com.alibaba.higress.sdk.model.consumer.Consumer;
@@ -72,6 +73,8 @@ import com.alibaba.higress.sdk.util.MapUtil;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import io.kubernetes.client.openapi.ApiException;
+import io.kubernetes.client.openapi.models.V1ConfigMap;
 import com.asg.console.extension.context.HttpContext;
 import com.asg.console.extension.util.AdminOperatorResolver;
 
@@ -96,6 +99,12 @@ public class AiShadowServiceImpl implements AiShadowService {
      * 它不是调用方，展示层必须过滤。
      */
     private static final String DEFAULT_DENY_SENTINEL = "__asg_default_deny__";
+
+    /** AiRoute 定义 ConfigMap 的 data key（值为路由定义 JSON，含 authConfig 快照）。 */
+    private static final String AI_ROUTE_CM_DATA_KEY = "data";
+    /** 快照写入的冲突重试上限（阅读到的 resourceVersion 作乐观锁，冲突=并发写，重读后重试）。 */
+    private static final int SYNC_SNAPSHOT_MAX_RETRY = 3;
+    private static final int HTTP_CONFLICT = 409;
 
     private static final String PROMETHEUS_QUERY_PATH = "/api/v1/query";
     private static final String INPUT_TOKEN_METRIC = "route_upstream_model_consumer_metric_input_token";
@@ -155,12 +164,14 @@ public class AiShadowServiceImpl implements AiShadowService {
     private final AiShadowDnsPolicyService dnsPolicyService;
     private final AiShadowDetectEventRepository detectEventRepository;
     private final AiShadowAuthorizedDomainRepository authorizedDomainRepository;
+    private final KubernetesClientService kubernetesClientService;
 
     public AiShadowServiceImpl(WasmPluginInstanceService wasmPluginInstanceService,
         ConsumerService consumerService, AiRouteService aiRouteService, String prometheusBaseUrl,
         AuditChainService auditChainService, AiShadowDnsPolicyService dnsPolicyService,
         AiShadowDetectEventRepository detectEventRepository,
-        AiShadowAuthorizedDomainRepository authorizedDomainRepository) {
+        AiShadowAuthorizedDomainRepository authorizedDomainRepository,
+        KubernetesClientService kubernetesClientService) {
         this.wasmPluginInstanceService = wasmPluginInstanceService;
         this.consumerService = consumerService;
         this.aiRouteService = aiRouteService;
@@ -170,6 +181,7 @@ public class AiShadowServiceImpl implements AiShadowService {
         this.dnsPolicyService = dnsPolicyService;
         this.detectEventRepository = detectEventRepository;
         this.authorizedDomainRepository = authorizedDomainRepository;
+        this.kubernetesClientService = kubernetesClientService;
     }
 
     @Override
@@ -461,6 +473,9 @@ public class AiShadowServiceImpl implements AiShadowService {
             .authEnabled(true)
             .build();
 
+        // 先快照后 key-auth：AI 路由页读的是 ConfigMap 快照，不同步会显示「未启用授权」。
+        syncAuthSnapshot(routeResourceName, realConsumersOf(queryGuard(routeResourceName)), true);
+
         consumerService.updateAllowList(AllowListOperation.TOGGLE_ONLY, allowList);
 
         // Set identify_only configuration on the route-level key-auth instance.
@@ -559,6 +574,21 @@ public class AiShadowServiceImpl implements AiShadowService {
             consumerNames = Collections.singletonList(consumerName);
         }
 
+        // 目标完整名单（key-auth 的 ADD/REMOVE 是增量，快照必须写合并后的最终值）。
+        List<String> finalConsumers;
+        if (ACTION_AUTHORIZE.equals(action)) {
+            Set<String> merged = new LinkedHashSet<>(realConsumersOf(keyAuthInstance));
+            merged.addAll(consumerNames);
+            finalConsumers = new ArrayList<>(merged);
+        } else {
+            Set<String> remaining = new LinkedHashSet<>(realConsumersOf(keyAuthInstance));
+            remaining.removeAll(consumerNames);
+            finalConsumers = new ArrayList<>(remaining);
+        }
+        // 先快照后 key-auth：失败方向落在安全侧（显示新于生效，AI 路由页保存可自愈）。
+        // enabled 跟随实例现状：禁用实例上的授权是预配名单，不得把开关写成"开"。
+        syncAuthSnapshot(routeResourceName, finalConsumers, currentAuthEnabled);
+
         AllowList allowList = AllowList.forTarget(WasmPluginInstanceScope.ROUTE, routeResourceName)
             .consumerNames(consumerNames)
             .authEnabled(currentAuthEnabled)
@@ -624,6 +654,7 @@ public class AiShadowServiceImpl implements AiShadowService {
             // 新建路由自动纳管：默认拒绝，档位跟随全局处置方式（与 convergeIdentifyOnly 同源）。
             // 复用 setMode 的同一套写入，不另开路径。
             boolean defaultIdentifyOnly = !MODE_ENFORCEMENT.equals(getDetectMode());
+            syncAuthSnapshot(routeResourceName, Collections.emptyList(), true);
             writeQuietly(routeResourceName, () -> {
                 consumerService.updateAllowList(AllowListOperation.REPLACE,
                     routeAllowList(routeResourceName, Collections.singletonList(DEFAULT_DENY_SENTINEL)));
@@ -637,16 +668,10 @@ public class AiShadowServiceImpl implements AiShadowService {
         }
 
         if (!Boolean.TRUE.equals(instance.getEnabled())) {
-            // 实例在但被禁用，等同于未纳管。只启用，不动名单与模式。
-            // 这里不能 return：TOGGLE_ONLY 只改开关、不补名单，直接返回会让页面显示
-            // 「默认拒绝」而插件仍然提前放行——那正是这次要消灭的假管控。
-            writeQuietly(routeResourceName, () -> consumerService.updateAllowList(
-                AllowListOperation.TOGGLE_ONLY, routeAllowList(routeResourceName, null)));
-            log.info("re-enabled key-auth guard for route {}", routeResourceName);
-            instance = queryGuard(routeResourceName);
-            if (instance == null) {
-                return null;
-            }
+            // 认证开关由用户（AI 路由页）控制：实例被禁用 = 该路由退出准入管控。
+            // 后台对账不得反转用户的显式关闭（否则事件页 30s 轮询会把它反复打开），
+            // 因此直接跳过：不启用、不动名单、不做后续不变式对账（见方案 4.5）。
+            return instance;
         }
 
         // 不变式④：identify_only 必须持续跟随全局处置方式，否则档位与全局开关脱节
@@ -665,6 +690,7 @@ public class AiShadowServiceImpl implements AiShadowService {
             .collect(Collectors.toList());
 
         if (realConsumers.isEmpty() && !rawAllow.contains(DEFAULT_DENY_SENTINEL)) {
+            syncAuthSnapshot(routeResourceName, Collections.emptyList(), true);
             writeQuietly(routeResourceName, () -> consumerService.updateAllowList(
                 AllowListOperation.REPLACE,
                 routeAllowList(routeResourceName, Collections.singletonList(DEFAULT_DENY_SENTINEL))));
@@ -672,6 +698,7 @@ public class AiShadowServiceImpl implements AiShadowService {
             return queryGuard(routeResourceName);
         }
         if (!realConsumers.isEmpty() && rawAllow.contains(DEFAULT_DENY_SENTINEL)) {
+            syncAuthSnapshot(routeResourceName, realConsumers, true);
             writeQuietly(routeResourceName, () -> consumerService.updateAllowList(
                 AllowListOperation.REPLACE, routeAllowList(routeResourceName, realConsumers)));
             log.info("route {} now has authorized consumers, dropped default-deny placeholder",
@@ -725,6 +752,86 @@ public class AiShadowServiceImpl implements AiShadowService {
             .consumerNames(consumerNames)
             .authEnabled(true)
             .build();
+    }
+
+    /** 从实例配置中提取真实消费者名单（过滤默认拒绝哨兵与匿名占位）。 */
+    private static List<String> realConsumersOf(WasmPluginInstance instance) {
+        return rawAllowOf(instance).stream()
+            .filter(name -> !DEFAULT_DENY_SENTINEL.equals(name))
+            .filter(name -> !CONSUMER_NONE.equals(name))
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * 同步 AiRoute 定义 ConfigMap 的 authConfig 快照（AI 路由页「请求授权」列的显示源）。
+     * <p>
+     * 背景：鉴权配置存两份——ConfigMap 快照（展示）与 key-auth allowlist（生效）。ASG 写入口
+     * 若只写后者，会出现「名单已生效、AI 路由页显示未配置」；而 AI 路由页保存时又用快照回写
+     * allowlist。所以在每个 key-auth 写入前先写快照，使两份数据收敛。
+     * <p>
+     * 写入用读-改-replace（保留读到的 resourceVersion 作乐观锁）：与上游保存并发时冲突→重读
+     * 重试，避免把用户在 AI 路由页修改的其它字段写回旧值。只改 authConfig 键，其余字段原样
+     * 保留；失败仅告警——key-auth 仍是生效源，显示滞后可在下一次写事件恢复。
+     */
+    void syncAuthSnapshot(String routeResourceName, List<String> realConsumers, boolean enabled) {
+        String cmName = inferAiRouteConfigMapName(routeResourceName);
+        if (cmName == null) {
+            return;
+        }
+        List<String> consumers = realConsumers == null ? Collections.emptyList()
+            : realConsumers.stream()
+                .filter(name -> !DEFAULT_DENY_SENTINEL.equals(name))
+                .filter(name -> !CONSUMER_NONE.equals(name))
+                .distinct()
+                .collect(Collectors.toList());
+        for (int attempt = 1; attempt <= SYNC_SNAPSHOT_MAX_RETRY; attempt++) {
+            try {
+                V1ConfigMap configMap = kubernetesClientService.readConfigMap(cmName);
+                if (configMap == null || configMap.getData() == null
+                    || !configMap.getData().containsKey(AI_ROUTE_CM_DATA_KEY)) {
+                    log.warn("skip auth snapshot sync: ai-route configmap {} not found", cmName);
+                    return;
+                }
+                JSONObject routeJson = JSON.parseObject(configMap.getData().get(AI_ROUTE_CM_DATA_KEY));
+                if (routeJson == null) {
+                    log.warn("skip auth snapshot sync: invalid json in configmap {}", cmName);
+                    return;
+                }
+                JSONObject authConfig = routeJson.getJSONObject("authConfig");
+                if (authConfig == null) {
+                    authConfig = new JSONObject();
+                }
+                // enabled 跟随调用方的目标状态：显式开启类入口=true，applyAction 跟随实例现状。
+                // （开关归属：AI 路由页的关闭不再被后台对账反转，见方案 4.5。）
+                authConfig.put("enabled", enabled);
+                authConfig.put("allowedConsumers", consumers);
+                routeJson.put("authConfig", authConfig);
+                configMap.getData().put(AI_ROUTE_CM_DATA_KEY, routeJson.toJSONString());
+                kubernetesClientService.replaceConfigMap(configMap);
+                return;
+            } catch (ApiException e) {
+                if (e.getCode() != HTTP_CONFLICT || attempt == SYNC_SNAPSHOT_MAX_RETRY) {
+                    log.warn("sync auth snapshot failed for {} (attempt {}): {}", cmName, attempt,
+                        e.getMessage());
+                    return;
+                }
+            } catch (Exception e) {
+                log.warn("sync auth snapshot failed for {}: {}", cmName, e.getMessage());
+                return;
+            }
+        }
+    }
+
+    /** routeResourceName 形如 ai-route-<name>.internal，ConfigMap 名为去 internal 后缀的
+     *  同名段（ai-route-<name>，与上游 KubernetesModelConverter 命名规则一致）。 */
+    private static String inferAiRouteConfigMapName(String routeResourceName) {
+        if (StringUtils.isEmpty(routeResourceName)
+            || !routeResourceName.startsWith(CommonKey.AI_ROUTE_PREFIX)
+            || !routeResourceName.endsWith(HigressConstants.INTERNAL_RESOURCE_NAME_SUFFIX)) {
+            return null;
+        }
+        return routeResourceName.substring(0,
+            routeResourceName.length() - HigressConstants.INTERNAL_RESOURCE_NAME_SUFFIX.length());
     }
 
     private static List<String> rawAllowOf(WasmPluginInstance instance) {
@@ -783,6 +890,8 @@ public class AiShadowServiceImpl implements AiShadowService {
         // 一次替换成最终名单：空名单落哨兵即「默认拒绝」，非空即精确等于页面勾选结果。
         List<String> target = consumers.isEmpty() ? Collections.singletonList(DEFAULT_DENY_SENTINEL) : consumers;
         String routeResourceName = buildRouteResourceName(routeName);
+        // 先快照后 key-auth：AI 路由页读的是 ConfigMap 快照，不同步会显示「未授权任何人访问」。
+        syncAuthSnapshot(routeResourceName, consumers, true);
         consumerService.updateAllowList(AllowListOperation.REPLACE,
             routeAllowList(routeResourceName, target));
 

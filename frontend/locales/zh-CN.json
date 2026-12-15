@@ -279,6 +279,7 @@
     "drawerHint": "勾选后该调用方可使用这条路由覆盖的模型。",
     "drawerSave": "保存",
     "drawerSaved": "授权名单已更新",
+    "drawerSavedAuthEnabled": "授权名单已更新，已同时开启该路由的请求认证",
     "drawerEmptyWarn": "一个都不勾选即回到默认拒绝：所有带 Key 的调用方都会被拒绝。",
     "expandNoCaller": "该路由暂无调用记录",
     "callersUnauthorized": "未授权",
