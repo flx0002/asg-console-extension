@@ -22,6 +22,17 @@ const RANGE_SECONDS: Record<RangeKey, number> = {
 // 图表统一配色
 const SERIES_COLORS = ['#1668dc', '#52c41a', '#fa8c16', '#722ed1', '#13c2c2', '#eb2f96', '#faad14'];
 
+// 展示名映射：数据面容器/工作负载实名仍是 higress-gateway（PromQL 查询条件保持不变，否则查不到数据），
+// 仅在前端渲染层把名字显示成产品名 wntasg-gateway。切勿改动下方 PromQL 里的 container 标签值。
+const GATEWAY_SOURCE_LABEL = 'higress-gateway';
+const GATEWAY_DISPLAY_LABEL = 'wntasg-gateway';
+const displayContainerName = (name: string): string =>
+  name.split(GATEWAY_SOURCE_LABEL).join(GATEWAY_DISPLAY_LABEL);
+
+// WAF 展示开关：当前环境未启用 WAF、指标无数据，先隐藏整节；
+// 后续环境启用 WAF 后，把此处改为 true 即可原样恢复，无需改动其它代码。
+const SHOW_WAF = false;
+
 const fmtNum = (v: number): string => {
   if (!isFinite(v)) return '-';
   if (Math.abs(v) >= 100000000) return `${(v / 100000000).toFixed(2)}亿`;
@@ -138,7 +149,7 @@ const TrendChart: React.FC<TrendChartProps> = ({
           if (res.length === 1) {
             merged.push({ label, points: res[0].points });
           } else {
-            res.forEach((s) => merged.push({ label: `${label}·${s.name}`, points: s.points }));
+            res.forEach((s) => merged.push({ label: `${label}·${displayContainerName(s.name)}`, points: s.points }));
           }
         });
         setSeries(merged);
@@ -411,20 +422,25 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
       {renderStats(generalStats, 4)}
       <div style={{ marginTop: 16 }}>{renderTrends(generalTrends)}</div>
 
-      <SectionTitle title="负载" subtitle="网关容器的 CPU 与内存" />
+      <SectionTitle title="负载" subtitle="wntasg-gateway 容器的 CPU 与内存（实名 higress-gateway）" />
       {renderTrends(workloadTrends)}
 
       <SectionTitle title="请求速率" subtitle="按响应类别区分的上下游 QPS" />
       {renderTrends(requestTrends)}
 
-      <SectionTitle title="WAF 防护" subtitle="Web 应用防火墙拦截情况" />
-      <Alert
-        type="info"
-        showIcon
-        message="当前环境未启用 WAF，本组指标暂无数据；启用后会自动显示。"
-        style={{ marginBottom: 16 }}
-      />
-      {renderTrends(wafTrends)}
+      {/* WAF 暂隐藏：本版本环境未启用、无数据；文件顶部 SHOW_WAF 改为 true 即可恢复整节 */}
+      {SHOW_WAF && (
+        <>
+          <SectionTitle title="WAF 防护" subtitle="Web 应用防火墙拦截情况" />
+          <Alert
+            type="info"
+            showIcon
+            message="当前环境未启用 WAF，本组指标暂无数据；启用后会自动显示。"
+            style={{ marginBottom: 16 }}
+          />
+          {renderTrends(wafTrends)}
+        </>
+      )}
 
       <SectionTitle title="配置下发（XDS）" subtitle="网关与配置中心的连接与流量" />
       {renderTrends(xdsTrends)}
