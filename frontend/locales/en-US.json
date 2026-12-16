@@ -1069,6 +1069,7 @@
       "deleteConfirm": "Delete this item?",
       "empty": "No items yet. Click 'Add' to create one.",
       "itemRequired": "Item cannot be empty",
+      "invalidEscapeChar": "Body keyword \"{{word}}\" contains a backslash or a quote. Such characters are JSON-escaped, so a raw-byte contains match can never hit — the rule is ineffective. Remove it or use a keyword without these characters.",
       "itemPlaceholder": "Enter item content",
       "disposal": "Block Response",
       "blockedCode": "HTTP Status Code on Block",

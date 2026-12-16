@@ -1068,6 +1068,7 @@
       "deleteConfirm": "确定要删除此列表项吗？",
       "empty": "暂无列表项，点击右上角「新增」",
       "itemRequired": "条目内容不能为空",
+      "invalidEscapeChar": "Body 屏蔽词「{{word}}」含反斜杠 \\ 或引号 \"，JSON 请求中这类字符会被转义，按原始报文做包含匹配时永远无法命中、配置无效。请删除或换用不含这两个字符的词。",
       "itemPlaceholder": "输入列表项内容",
       "disposal": "屏蔽处置",
       "blockedCode": "请求被屏蔽时返回的 HTTP 状态码",

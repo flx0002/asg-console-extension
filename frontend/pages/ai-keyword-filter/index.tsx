@@ -11,6 +11,11 @@ import yaml from 'js-yaml';
 
 const PLUGIN_NAME = 'request-block';
 
+// JSON body 中 \ 与 " 会被强制转义（\\ / \" / \uXXXX）；request-block 按原始字节匹配，
+// 含这两个字符的 Body 屏蔽词其字面形态永远不会出现 → 配了也拦不住。仅用于 block_bodies。
+// 不纳入控制字符：单行 Input 无法承载换行/回车，其余控制字符用户不可键入。
+const JSON_BODY_ESCAPE_RE = /[\\"]/;
+
 const LIST_KEYS = ['block_urls', 'block_headers', 'block_bodies'] as const;
 type ListKey = typeof LIST_KEYS[number];
 
@@ -146,6 +151,13 @@ const AiKeywordFilterPage: React.FC = () => {
 
   const handleSave = async () => {
     try {
+      const invalidBodies = lists.block_bodies
+        .map(it => it.value)
+        .filter(v => v && JSON_BODY_ESCAPE_RE.test(v));
+      if (invalidBodies.length) {
+        message.warning(t('aiContentSec.requestBlock.invalidEscapeChar', { word: invalidBodies.slice(0, 3).join('、') }));
+        return;
+      }
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
@@ -209,6 +221,10 @@ const AiKeywordFilterPage: React.FC = () => {
     const value = modalValue.trim();
     if (!value) {
       message.warning(t('aiContentSec.requestBlock.itemRequired'));
+      return;
+    }
+    if (key === 'block_bodies' && JSON_BODY_ESCAPE_RE.test(value)) {
+      message.warning(t('aiContentSec.requestBlock.invalidEscapeChar', { word: value }));
       return;
     }
     setLists((prev) => {
