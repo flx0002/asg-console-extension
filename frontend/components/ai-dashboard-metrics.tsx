@@ -422,7 +422,7 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
       {renderStats(generalStats, 4)}
       <div style={{ marginTop: 16 }}>{renderTrends(generalTrends)}</div>
 
-      <SectionTitle title="负载" subtitle="wntasg-gateway 容器的 CPU 与内存（实名 higress-gateway）" />
+      <SectionTitle title="负载" subtitle="网关容器的 CPU 与内存" />
       {renderTrends(workloadTrends)}
 
       <SectionTitle title="请求速率" subtitle="按响应类别区分的上下游 QPS" />
