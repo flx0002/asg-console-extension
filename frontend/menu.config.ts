@@ -91,7 +91,13 @@ export const asgMenuRoutes: any[] = [
     icon: <FileSearchOutlined />,
     children: [
       {
-        // 影子AI事件属可审计事件流，归「日志与审计」首位；页面与路径不变。
+        // 会话日志（全量访问留痕）置于「日志与审计」首位：每次请求一条，与安全事件无关。
+        name: 'menu.accessLogs',
+        path: '/access-logs',
+        icon: <AuditOutlined />,
+      },
+      {
+        // 影子AI事件属可审计事件流；页面与路径不变。
         name: 'menu.aiShadowEvents',
         path: '/ai-shadow/events',
       },

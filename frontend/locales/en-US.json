@@ -35,7 +35,8 @@
     "basicSecurityEvents": "Basic Security Events",
     "aiComplianceKb": "Compliance Lexicon",
     "aiShadowConfig": "Shadow AI Settings",
-    "aiShadowEvents": "Shadow AI Events"
+    "aiShadowEvents": "Shadow AI Events",
+    "accessLogs": "Access Logs"
   },
   "adminOperationAudit": {
     "title": "System Operation Audit",
@@ -1466,5 +1467,35 @@
     "saveFailed": "Save failed",
     "loadFailed": "Failed to load",
     "invalidCidr": "Invalid IP or CIDR entries, please fix before saving: "
+  },
+  "accessLogs": {
+    "title": "Access Logs",
+    "total": "Total Requests",
+    "records": "records",
+    "time": "Time",
+    "sourceIp": "Source IP",
+    "sourceIpPh": "Source IP",
+    "method": "Method",
+    "authority": "Route / Host",
+    "authorityPh": "Route / Host",
+    "path": "Path",
+    "pathPh": "Path",
+    "status": "Status",
+    "duration": "Duration",
+    "requestId": "Request ID",
+    "action": "Action",
+    "detail": "Details",
+    "today": "Today",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "custom": "Custom",
+    "search": "Search",
+    "refresh": "Refresh",
+    "exportCsv": "Export CSV",
+    "ok2xx": "Success (2xx)",
+    "client4xx": "Client Error (4xx)",
+    "server5xx": "Server Error (5xx)",
+    "keywordPh": "Full-text keyword",
+    "loadFailed": "Failed to load access logs"
   }
 }

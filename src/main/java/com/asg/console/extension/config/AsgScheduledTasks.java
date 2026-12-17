@@ -1,5 +1,6 @@
 package com.asg.console.extension.config;
 
+import com.asg.console.extension.service.AccessLogCollectorService;
 import com.asg.console.extension.service.AiShadowService;
 import com.asg.console.extension.service.AuditChainService;
 import com.asg.console.extension.service.AuditLogCollectorService;
@@ -27,15 +28,18 @@ public class AsgScheduledTasks {
     private final BehaviorAnalysisService behaviorAnalysisService;
     private final AuditLogCollectorService auditLogCollectorService;
     private final AiShadowService aiShadowService;
+    private final AccessLogCollectorService accessLogCollectorService;
 
     public AsgScheduledTasks(AuditChainService auditChainService,
             BehaviorAnalysisService behaviorAnalysisService,
             AuditLogCollectorService auditLogCollectorService,
-            AiShadowService aiShadowService) {
+            AiShadowService aiShadowService,
+            AccessLogCollectorService accessLogCollectorService) {
         this.auditChainService = auditChainService;
         this.behaviorAnalysisService = behaviorAnalysisService;
         this.auditLogCollectorService = auditLogCollectorService;
         this.aiShadowService = aiShadowService;
+        this.accessLogCollectorService = accessLogCollectorService;
     }
 
     /**
@@ -82,6 +86,21 @@ public class AsgScheduledTasks {
             behaviorAnalysisService.runRiskDetection();
         } catch (Exception e) {
             log.warn("scheduled behavior detection: risk detection failed", e);
+        }
+    }
+
+    /**
+     * 会话日志（全量访问留痕）旁路采集：每 60 秒读一次 gateway stdout，把全量 access log
+     * 推给 Loki，与上面的安全事件采集（auditLogCollectorService）互不改写。
+     * 采集窗口按 5 倍周期留余量，重复行由采集器的确定性时间戳 + Loki 去重保证幂等。
+     * 单个 collector 异常被吞掉，不影响其他调度任务。
+     */
+    @Scheduled(fixedDelay = 60000)
+    public void scheduledAccessLogCollection() {
+        try {
+            accessLogCollectorService.collect(AUDIT_COLLECT_SINCE_SECONDS);
+        } catch (Exception e) {
+            log.warn("scheduled access log collection failed", e);
         }
     }
 

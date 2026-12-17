@@ -35,7 +35,8 @@
     "basicSecurityEvents": "基础安全事件",
     "aiComplianceKb": "内容合规词库",
     "aiShadowConfig": "影子AI配置",
-    "aiShadowEvents": "影子AI事件"
+    "aiShadowEvents": "影子AI事件",
+    "accessLogs": "会话日志"
   },
   "adminOperationAudit": {
     "title": "系统操作审计",
@@ -1465,5 +1466,35 @@
     "saveFailed": "保存失败",
     "loadFailed": "加载失败",
     "invalidCidr": "以下条目不是合法的 IP 或 CIDR，请修正后再保存："
+  },
+  "accessLogs": {
+    "title": "会话日志",
+    "total": "总请求数",
+    "records": "条",
+    "time": "时间",
+    "sourceIp": "来源 IP",
+    "sourceIpPh": "来源 IP",
+    "method": "方法",
+    "authority": "路由 / Host",
+    "authorityPh": "路由 / Host",
+    "path": "路径",
+    "pathPh": "路径",
+    "status": "状态码",
+    "duration": "耗时",
+    "requestId": "Request ID",
+    "action": "操作",
+    "detail": "详情",
+    "today": "今天",
+    "week": "近7天",
+    "month": "近30天",
+    "custom": "自定义",
+    "search": "查询",
+    "refresh": "刷新",
+    "exportCsv": "导出 CSV",
+    "ok2xx": "成功 (2xx)",
+    "client4xx": "客户端错误 (4xx)",
+    "server5xx": "服务端错误 (5xx)",
+    "keywordPh": "全文关键字",
+    "loadFailed": "加载会话日志失败"
   }
 }

@@ -1,5 +1,7 @@
 package com.asg.console.extension.config;
 
+import com.asg.console.extension.service.AccessLogCollectorService;
+import com.asg.console.extension.service.AccessLogService;
 import com.asg.console.extension.service.AgentGuardService;
 import com.asg.console.extension.service.AgentGuardServiceImpl;
 import com.asg.console.extension.service.AuditChainService;
@@ -70,6 +72,21 @@ public class AsgServiceBeansConfiguration {
     public AuditLogCollectorService auditLogCollectorService(KubernetesClientService kubernetesClientService,
             AuditChainService auditChainService) {
         return new AuditLogCollectorService(UpstreamApiClientAccessor.getApiClient(kubernetesClientService), auditChainService);
+    }
+
+    /**
+     * 会话日志（全量访问留痕）旁路采集器：与事件采集共用同一 ApiClient，但只读 stdout 推 Loki，
+     * 不做事件过滤，现有事件链零改动。
+     */
+    @Bean
+    public AccessLogCollectorService accessLogCollectorService(KubernetesClientService kubernetesClientService) {
+        return new AccessLogCollectorService(UpstreamApiClientAccessor.getApiClient(kubernetesClientService));
+    }
+
+    /** 会话日志查询/导出服务：封装 Loki query_range，前端不感知 Loki。 */
+    @Bean
+    public AccessLogService accessLogService() {
+        return new AccessLogService();
     }
 
     /**
