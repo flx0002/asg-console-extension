@@ -228,6 +228,16 @@ const AiShadowEventsPage: React.FC = () => {
   // 「读不到状态」与「明确关闭」是两回事：前者的提示不能说成总开关关了。
   const whitelistBlockedText = switchError ? t('aiShadow.switchReadFailed') : t('aiShadow.eventActionDisabled');
 
+  // 顶部状态胶囊：总开关关闭优先显示“已停用”；开启按真实模式；未取到前不渲染，避免首帧误显。
+  const { data: detectMode } = useRequest(() => getAiShadowDetectMode(), {
+    pollingInterval: REFRESH_INTERVAL,
+    pollingWhenHidden: false,
+    onError: () => {},
+  });
+  const isEnforcementMode = detectMode === 'enforcement';
+  const chipDisabled = switchState === false;
+  const showChip = chipDisabled || (switchState === true && detectMode !== undefined);
+
   // 白名单清单只用于判断某行是否已经加过，避免重复给按钮。
   const { data: authzData, refresh: refreshAuthz } = useRequest(() => getAiShadowAuthorizedDomains(), { onError: () => {} });
   const whitelisted = useMemo(() => {
@@ -771,16 +781,18 @@ const AiShadowEventsPage: React.FC = () => {
     <div style={{ padding: '0 0 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         <span style={{ fontSize: 16, fontWeight: 600 }}>{t('aiShadow.eventsPageTitle')}</span>
-        {/* 状态胶囊：说明「为什么已拦截是 0」不必写一段话——现在是仅记录模式。 */}
-        <Tooltip title={t('aiShadow.gotoConfigHint')}>
-          <Tag
-            color="green"
-            style={{ cursor: 'pointer', marginInlineEnd: 0 }}
-            onClick={() => { window.location.href = '/ai-shadow/config'; }}
-          >
-            ● {t('aiShadow.chipMonitoring')}
-          </Tag>
-        </Tooltip>
+        {/* 状态胶囊：总开关关闭→已停用；开启→按真实模式；未取到前不渲染，避免首帧误显。 */}
+        {showChip ? (
+          <Tooltip title={t('aiShadow.gotoConfigHint')}>
+            <Tag
+              color={chipDisabled ? 'default' : isEnforcementMode ? 'red' : 'green'}
+              style={{ cursor: 'pointer', marginInlineEnd: 0 }}
+              onClick={() => { window.location.href = '/ai-shadow/config'; }}
+            >
+              ● {t(chipDisabled ? 'aiShadow.chipDisabled' : isEnforcementMode ? 'aiShadow.chipEnforcement' : 'aiShadow.chipMonitoring')}
+            </Tag>
+          </Tooltip>
+        ) : null}
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <Segmented
             value={range}
