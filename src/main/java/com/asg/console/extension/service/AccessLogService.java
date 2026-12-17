@@ -48,7 +48,8 @@ public class AccessLogService {
     private static final String LOKI_QUERY_URL_ENV = "ASG_LOKI_QUERY_URL";
 
     private static final String STREAM_JOB = "asg-access-log";
-    private static final int DEFAULT_LIMIT = 10000;
+    // Loki 默认 max_entries_limit_per_query=5000；超出时 query_range 返回 HTTP 400，必须 <= 5000。
+    private static final int DEFAULT_LIMIT = 5000;
 
     private final String lokiQueryUrl;
 
@@ -208,7 +209,8 @@ public class AccessLogService {
         rec.put("response_code_details", access.getString("response_code_details"));
         String duration = access.getString("duration");
         try {
-            rec.put("duration_ms", duration == null ? 0L : Long.parseLong(duration) / 1000L);
+            // Envoy access log 的 duration 本身就是毫秒（如 540 表示 540ms），无需再换算。
+            rec.put("duration_ms", duration == null ? 0L : Long.parseLong(duration));
         } catch (NumberFormatException e) {
             rec.put("duration_ms", 0L);
         }
@@ -278,7 +280,11 @@ public class AccessLogService {
     }
 
     private String regexEscape(String s) {
-        return s.replaceAll("([\\\\^$.*+?()\\[\\]{}|])", "\\\\$1");
+        // 先转义正则元字符，再把反斜杠为 LogQL 双引号字符串再转义一次（如 \. -> \\.），
+        // 否则 Loki 报 400 invalid escape sequence；最后转义引号避免截断字符串字面量。
+        String r = s.replaceAll("([\\\\^$.*+?()\\[\\]{}|])", "\\\\$1")
+            .replace("\\", "\\\\");
+        return r.replace("\"", "\\\"");
     }
 
     static String stripPort(String address) {
