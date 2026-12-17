@@ -125,7 +125,7 @@ const AccessLogsPage: React.FC = () => {
       render: (v: string) => v ? <Tag>{v}</Tag> : '-',
     },
     {
-      title: tr('authority', '路由 / Host'), dataIndex: 'authority', key: 'authority', width: 180,
+      title: tr('authority', '路由 / 主机'), dataIndex: 'authority', key: 'authority', width: 180,
       ellipsis: true, render: (v: string) => v || '-',
     },
     {
@@ -141,7 +141,7 @@ const AccessLogsPage: React.FC = () => {
       render: (v: number) => (v || v === 0) ? `${v} ms` : '-',
     },
     {
-      title: tr('requestId', 'Request ID'), dataIndex: 'request_id', key: 'request_id', width: 180, ellipsis: true,
+      title: tr('requestId', '请求 ID'), dataIndex: 'request_id', key: 'request_id', width: 180, ellipsis: true,
       render: (v: string) => v ? <Tooltip title={v}><Text copyable style={{ fontSize: 12 }}>{v}</Text></Tooltip> : '-',
     },
     {
@@ -181,7 +181,7 @@ const AccessLogsPage: React.FC = () => {
             />
           )}
           <Input allowClear prefix={<SearchOutlined />} placeholder={tr('sourceIpPh', '来源 IP')} style={{ width: 150 }} value={sourceIp} onChange={(e) => setSourceIp(e.target.value)} />
-          <Input allowClear placeholder={tr('authorityPh', '路由 / Host')} style={{ width: 170 }} value={authority} onChange={(e) => setAuthority(e.target.value)} />
+          <Input allowClear placeholder={tr('authorityPh', '路由 / 主机')} style={{ width: 170 }} value={authority} onChange={(e) => setAuthority(e.target.value)} />
           <Select allowClear placeholder={tr('method', '方法')} style={{ width: 90 }} value={method} onChange={setMethod}
             options={['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].map((m) => ({ value: m, label: m }))} />
           <Input allowClear placeholder={tr('pathPh', '路径')} style={{ width: 170 }} value={path} onChange={(e) => setPath(e.target.value)} />
@@ -191,7 +191,7 @@ const AccessLogsPage: React.FC = () => {
           <Button type="primary" icon={<SearchOutlined />} onClick={load}>{tr('search', '查询')}</Button>
           <Button icon={<ReloadOutlined />} onClick={load}>{tr('refresh', '刷新')}</Button>
           <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'csv')}>{tr('exportCsv', '导出 CSV')}</Button>
-          <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'json')}>JSON</Button>
+          <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'json')}>{tr('exportJson', '导出 JSON')}</Button>
         </Space>
       </Card>
 
@@ -201,12 +201,12 @@ const AccessLogsPage: React.FC = () => {
         dataSource={records}
         loading={loading}
         size="middle"
-        pagination={{ current: page, pageSize, onChange: (p, ps) => { setPage(p); setPageSize(ps); }, showSizeChanger: true, showTotal: (tot) => `${tr('total', '共')} ${tot} ${tr('records', '条')}` }}
+        pagination={{ current: page, pageSize, onChange: (p, ps) => { setPage(p); setPageSize(ps); }, showSizeChanger: true, showTotal: (tot) => `${tr('totalPrefix', '共')} ${tot} ${tr('records', '条')}` }}
         scroll={{ x: 1300 }}
       />
 
       <Drawer
-        title={tr('detail', '会话日志详情')}
+        title={tr('detailTitle', '会话日志详情')}
         width={640}
         open={!!detail}
         onClose={() => setDetail(null)}
@@ -214,22 +214,22 @@ const AccessLogsPage: React.FC = () => {
         {detail && (
           <Descriptions bordered column={1} size="small">
             <Descriptions.Item label={tr('time', '时间')}>{fmtTime(detail.timestamp_ms)}</Descriptions.Item>
-            <Descriptions.Item label={tr('requestId', 'Request ID')}>{detail.request_id || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('requestId', '请求 ID')}>{detail.request_id || '-'}</Descriptions.Item>
             <Descriptions.Item label={tr('sourceIp', '来源 IP')}>{detail.downstream_remote_address || detail.source_ip || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('authority', '路由 / Host')}>{detail.authority || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Method">{detail.method || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Path">{detail.path || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Protocol">{detail.protocol || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('authority', '路由 / 主机')}>{detail.authority || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('method', '方法')}>{detail.method || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('path', '路径')}>{detail.path || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('protocol', '协议')}>{detail.protocol || '-'}</Descriptions.Item>
             <Descriptions.Item label={tr('status', '状态码')}>
               {detail.response_code ? <Tag color={statusColor(detail.response_code)}>{detail.response_code}</Tag> : '-'}
               {detail.response_code_details ? <Text type="secondary" style={{ marginLeft: 8 }}>{detail.response_code_details}</Text> : null}
             </Descriptions.Item>
             <Descriptions.Item label={tr('duration', '耗时')}>{detail.duration_ms ?? '-'} ms</Descriptions.Item>
-            <Descriptions.Item label="Upstream Cluster">{detail.upstream_cluster || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Upstream Host">{detail.upstream_host || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Route Name">{detail.route_name || '-'}</Descriptions.Item>
-            <Descriptions.Item label="X-Forwarded-For">{detail.x_forwarded_for || '-'}</Descriptions.Item>
-            <Descriptions.Item label="User Agent">{detail.user_agent || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('upstreamCluster', '上游集群')}>{detail.upstream_cluster || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('upstreamHost', '上游主机')}>{detail.upstream_host || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('routeName', '路由名称')}>{detail.route_name || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('xForwardedFor', '转发来源 (X-Forwarded-For)')}>{detail.x_forwarded_for || '-'}</Descriptions.Item>
+            <Descriptions.Item label={tr('userAgent', '用户代理 (User-Agent)')}>{detail.user_agent || '-'}</Descriptions.Item>
           </Descriptions>
         )}
       </Drawer>
