@@ -194,19 +194,21 @@ public class AccessLogService {
     /** 把 access log JSON 拍平成前端字段，补上 source_ip（去端口）与 duration_ms。 */
     private Map<String, Object> flatten(JSONObject access, String tsNs) {
         Map<String, Object> rec = new LinkedHashMap<>();
-        rec.put("request_id", access.getString("request_id"));
+        rec.put("request_id", AccessLogSanitizer.sanitize("request_id", access.getString("request_id")));
         long tsMs = tsNs == null ? 0L : Long.parseLong(tsNs) / 1_000_000L;
         rec.put("timestamp_ms", tsMs);
-        String downstream = access.getString("downstream_remote_address");
+        String downstream = AccessLogSanitizer.sanitize("downstream_remote_address",
+            access.getString("downstream_remote_address"));
         rec.put("source_ip", stripPort(downstream));
         rec.put("downstream_remote_address", downstream);
-        rec.put("authority", access.getString("authority"));
-        rec.put("path", access.getString("path"));
-        rec.put("method", access.getString("method"));
-        rec.put("protocol", access.getString("protocol"));
-        String code = access.getString("response_code");
+        rec.put("authority", AccessLogSanitizer.sanitize("authority", access.getString("authority")));
+        rec.put("path", AccessLogSanitizer.sanitize("path", access.getString("path")));
+        rec.put("method", AccessLogSanitizer.sanitize("method", access.getString("method")));
+        rec.put("protocol", AccessLogSanitizer.sanitize("protocol", access.getString("protocol")));
+        String code = AccessLogSanitizer.sanitize("response_code", access.getString("response_code"));
         rec.put("response_code", code);
-        rec.put("response_code_details", access.getString("response_code_details"));
+        rec.put("response_code_details",
+            AccessLogSanitizer.sanitize("response_code_details", access.getString("response_code_details")));
         String duration = access.getString("duration");
         try {
             // Envoy access log 的 duration 本身就是毫秒（如 540 表示 540ms），无需再换算。
@@ -214,12 +216,12 @@ public class AccessLogService {
         } catch (NumberFormatException e) {
             rec.put("duration_ms", 0L);
         }
-        rec.put("upstream_cluster", access.getString("upstream_cluster"));
-        rec.put("upstream_host", access.getString("upstream_host"));
-        rec.put("user_agent", access.getString("user_agent"));
-        rec.put("x_forwarded_for", access.getString("x_forwarded_for"));
-        rec.put("start_time", access.getString("start_time"));
-        rec.put("route_name", access.getString("route_name"));
+        rec.put("upstream_cluster", AccessLogSanitizer.sanitize("upstream_cluster", access.getString("upstream_cluster")));
+        rec.put("upstream_host", AccessLogSanitizer.sanitize("upstream_host", access.getString("upstream_host")));
+        rec.put("user_agent", AccessLogSanitizer.sanitize("user_agent", access.getString("user_agent")));
+        rec.put("x_forwarded_for", AccessLogSanitizer.sanitize("x_forwarded_for", access.getString("x_forwarded_for")));
+        rec.put("start_time", AccessLogSanitizer.sanitize("start_time", access.getString("start_time")));
+        rec.put("route_name", AccessLogSanitizer.sanitize("route_name", access.getString("route_name")));
         return rec;
     }
 
@@ -231,6 +233,7 @@ public class AccessLogService {
             method, path, responseCode, keyword);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> records = (List<Map<String, Object>>) data.get("records");
+        log.info("AccessLogService: export session logs format={} records={}", format, records.size());
         try {
             if ("csv".equalsIgnoreCase(format)) {
                 response.setContentType("text/csv;charset=UTF-8");
@@ -257,18 +260,11 @@ public class AccessLogService {
                     sb.append(',');
                 }
                 Object v = rec.get(cols[i]);
-                sb.append(csvCell(v == null ? "" : String.valueOf(v)));
+                sb.append(AccessLogSanitizer.csvCell(v == null ? "" : String.valueOf(v)));
             }
             sb.append('\n');
         }
         return sb.toString();
-    }
-
-    private String csvCell(String s) {
-        if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
-            return "\"" + s.replace("\"", "\"\"") + "\"";
-        }
-        return s;
     }
 
     private static boolean notBlank(String s) {

@@ -138,7 +138,7 @@ public class AccessLogCollectorService {
 
     /**
      * 读单个 pod 的 stdout，把每一条 access log 行组装成 Loki stream，一次 HTTP 推送。
-     * 按 pod 分组标签，日志行原文作为 value，时间戳取 start_time。
+     * 按 pod 分组标签，白名单脱敏后的字段行作为 value，时间戳取 start_time。
      */
     private int collectFromPod(String podName, int sinceSeconds) {
         int pushed = 0;
@@ -244,7 +244,23 @@ public class AccessLogCollectorService {
             return null; // 本 JVM 已成功推送过
         }
 
-        return new Object[]{String.valueOf(nanos), line, key};
+        return new Object[]{String.valueOf(nanos), buildSlimLine(access), key};
+    }
+
+    /**
+     * 白名单重建写入 Loki 的日志行：只保留会话日志所需字段并脱敏，
+     * 丢弃 ai_log（请求正文/命中原文）、请求头、Cookie 等敏感内容，避免长期明文落盘。
+     */
+    private String buildSlimLine(JSONObject access) {
+        JSONObject slim = new JSONObject(true);
+        for (String field : AccessLogSanitizer.WHITELIST_FIELDS) {
+            String value = access.getString(field);
+            if (value == null) {
+                continue;
+            }
+            slim.put(field, AccessLogSanitizer.sanitize(field, value));
+        }
+        return JSON.toJSONString(slim);
     }
 
     private void evictIfNeeded() {
