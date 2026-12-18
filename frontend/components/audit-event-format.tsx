@@ -246,6 +246,7 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^PUT \/v1\/ai\/routes$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '修改', item: 'AI 路由' },
 
   // —— 日志与审计 ——
+  { re: /^GET \/v1\/access-logs\/export$/, menu: '日志与审计', page: '会话日志', verb: '导出', item: '会话日志' },
   { re: /^GET \/v1\/audit-chain\/admin-operations\/export$/, menu: '日志与审计', page: '系统操作审计', verb: '导出', item: '系统操作审计记录' },
   { re: /^GET \/v1\/audit-chain\/export\/.+$/, menu: '日志与审计', page: '审计日志', verb: '导出', item: '会话审计日志' },
   { re: /^DELETE \/v1\/audit-chain\/logs\/session\/.+$/, menu: '日志与审计', page: '审计日志', verb: '清理', item: '会话审计日志' },
