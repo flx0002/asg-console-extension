@@ -286,6 +286,10 @@ public class AccessLogCollectorService {
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
+            String auth = LokiAuthHeader.basicAuth();
+            if (auth != null) {
+                conn.setRequestProperty("Authorization", auth);
+            }
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
             conn.setDoOutput(true);

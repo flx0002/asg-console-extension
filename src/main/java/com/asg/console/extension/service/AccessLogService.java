@@ -127,6 +127,10 @@ public class AccessLogService {
                 + "&direction=backward";
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("GET");
+            String auth = LokiAuthHeader.basicAuth();
+            if (auth != null) {
+                conn.setRequestProperty("Authorization", auth);
+            }
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(10000);
 
