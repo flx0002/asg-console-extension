@@ -224,6 +224,9 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^POST \/v1\/ai-kb\/license\/import$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '导入', item: '授权文件' },
   { re: /^POST \/v1\/ai-kb\/online-update$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '在线更新', item: '分类知识库' },
   { re: /^POST \/v1\/ai-kb\/sync-gateway$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '同步到网关', item: '分类知识库' },
+  { re: /^POST \/v1\/ai-kb\/import$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '导入', item: '分类知识库' },
+  { re: /^POST \/v1\/ai-kb\/online-setting$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '修改', item: '在线更新设置' },
+  { re: /^POST \/v1\/ai-kb\/rollback\/.+$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '回滚', item: '分类知识库版本' },
 
   // —— AI安全 ——
   { re: /^POST \/v1\/compliance-kb\/import$/, menu: 'AI安全', page: '内容合规词库', verb: '离线导入', item: '合规词库' },
@@ -240,10 +243,28 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
   { re: /^GET \/v1\/ai-principals\/export$/, menu: '行为分析', page: '用户/智能体画像', verb: '导出', item: '主体清单' },
   { re: /^POST \/v1\/ai-isolations$/, menu: 'AI智能体安全', page: '防护配置', verb: '新建', item: '隔离策略' },
   { re: /^DELETE \/v1\/ai-isolations\/.+$/, menu: 'AI智能体安全', page: '防护配置', verb: '解除', item: '隔离策略' },
+  { re: /^DELETE \/v1\/agent-guard\/sessions\/[^/]+$/, menu: 'AI智能体安全', page: 'Session监控', verb: '清理', item: '会话记录' },
+  { re: /^PUT \/v1\/behavior-analysis\/alerts\/[^/]+\/disposition$/, menu: '行为分析', page: '告警中心', verb: '处置', item: '告警' },
+  { re: /^POST \/v1\/behavior-analysis\/baselines\/[^/]+\/[^/]+\/rebuild$/, menu: '行为分析', page: '用户/智能体画像', verb: '重建', item: '画像基线' },
+  { re: /^PUT \/v1\/behavior-analysis\/config$/, menu: '行为分析', page: '行为分析配置', verb: '修改', item: '检测配置' },
 
   // —— AI网关管理 ——
   { re: /^DELETE \/v1\/ai\/routes\/.+$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '删除', item: 'AI 路由' },
-  { re: /^PUT \/v1\/ai\/routes$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '修改', item: 'AI 路由' },
+  { re: /^PUT \/v1\/ai\/routes(\/.+)?$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '修改', item: 'AI 路由' },
+  { re: /^POST \/v1\/ai\/routes$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '新建', item: 'AI 路由' },
+  { re: /^POST \/v1\/ai\/providers$/, menu: 'AI网关管理', page: 'AI服务提供者管理', verb: '新建', item: 'AI 服务提供者' },
+  { re: /^PUT \/v1\/ai\/providers\/[^/]+$/, menu: 'AI网关管理', page: 'AI服务提供者管理', verb: '修改', item: 'AI 服务提供者' },
+  { re: /^DELETE \/v1\/ai\/providers\/[^/]+$/, menu: 'AI网关管理', page: 'AI服务提供者管理', verb: '删除', item: 'AI 服务提供者' },
+  { re: /^PUT \/v1\/mcpServer\/consumers$/, menu: 'AI网关管理', page: 'MCP管理', verb: '授权', item: 'MCP 消费者' },
+  { re: /^DELETE \/v1\/mcpServer\/consumers$/, menu: 'AI网关管理', page: 'MCP管理', verb: '取消授权', item: 'MCP 消费者' },
+  { re: /^(PUT|POST) \/v1\/mcpServer$/, menu: 'AI网关管理', page: 'MCP管理', verb: '保存', item: 'MCP 服务' },
+  { re: /^POST \/v1\/mcpServer\/swaggerToMcpConfig$/, menu: 'AI网关管理', page: 'MCP管理', verb: '转换', item: 'Swagger 转 MCP 配置' },
+  { re: /^DELETE \/v1\/mcpServer\/[^/]+$/, menu: 'AI网关管理', page: 'MCP管理', verb: '删除', item: 'MCP 服务' },
+
+  // —— 消费者管理 ——
+  { re: /^POST \/v1\/consumers$/, menu: '消费者管理', page: '消费者管理', verb: '新建', item: '消费者' },
+  { re: /^PUT \/v1\/consumers\/[^/]+$/, menu: '消费者管理', page: '消费者管理', verb: '修改', item: '消费者' },
+  { re: /^DELETE \/v1\/consumers\/[^/]+$/, menu: '消费者管理', page: '消费者管理', verb: '删除', item: '消费者' },
 
   // —— 日志与审计 ——
   { re: /^GET \/v1\/access-logs\/export$/, menu: '日志与审计', page: '会话日志', verb: '导出', item: '会话日志' },
@@ -255,6 +276,34 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
 
   // —— 系统设置（配置备份与恢复）——
   { re: /^(PUT|POST|DELETE) \/v1\/config-version\/.*$/, menu: '系统设置', page: '配置备份与恢复', verb: '执行', item: '配置备份 / 恢复' },
+
+  { re: /^GET \/v1\/config-version\/backup\/export$/, menu: '系统设置', page: '配置备份与恢复', verb: '导出', item: '配置备份' },
+
+  // —— 插件配置 ——
+  { re: /^POST \/v1\/wasm-plugins$/, menu: '插件配置', page: '插件配置', verb: '新建', item: 'WASM 插件' },
+  { re: /^PUT \/v1\/wasm-plugins\/[^/]+$/, menu: '插件配置', page: '插件配置', verb: '修改', item: 'WASM 插件' },
+  { re: /^DELETE \/v1\/wasm-plugins\/[^/]+$/, menu: '插件配置', page: '插件配置', verb: '删除', item: 'WASM 插件' },
+
+  // —— 上游网关资源（菜单在 ASG 已隐藏，仅直接调用 API 时留痕）——
+  { re: /^POST \/v1\/routes$/, menu: '路由配置', page: '路由配置', verb: '新建', item: '路由' },
+  { re: /^PUT \/v1\/routes\/[^/]+$/, menu: '路由配置', page: '路由配置', verb: '修改', item: '路由' },
+  { re: /^DELETE \/v1\/routes\/[^/]+$/, menu: '路由配置', page: '路由配置', verb: '删除', item: '路由' },
+  { re: /^POST \/v1\/domains$/, menu: '域名管理', page: '域名管理', verb: '新建', item: '域名' },
+  { re: /^PUT \/v1\/domains\/[^/]+\/plugin-instances\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '保存', item: '域名防护配置' },
+  { re: /^DELETE \/v1\/domains\/[^/]+\/plugin-instances\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '移除', item: '域名防护插件' },
+  { re: /^PUT \/v1\/domains\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '修改', item: '域名' },
+  { re: /^DELETE \/v1\/domains\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '删除', item: '域名' },
+  { re: /^PUT \/v1\/services\/[^/]+\/plugin-instances\/[^/]+$/, menu: '服务列表', page: '服务列表', verb: '保存', item: '服务防护配置' },
+  { re: /^DELETE \/v1\/services\/[^/]+\/plugin-instances\/[^/]+$/, menu: '服务列表', page: '服务列表', verb: '移除', item: '服务防护插件' },
+  { re: /^POST \/v1\/service-sources$/, menu: '服务来源', page: '服务来源', verb: '新建', item: '服务来源' },
+  { re: /^PUT \/v1\/service-sources\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '修改', item: '服务来源' },
+  { re: /^DELETE \/v1\/service-sources\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '删除', item: '服务来源' },
+  { re: /^POST \/v1\/proxy-servers$/, menu: '服务来源', page: '服务来源', verb: '新建', item: '代理服务器' },
+  { re: /^PUT \/v1\/proxy-servers\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '修改', item: '代理服务器' },
+  { re: /^DELETE \/v1\/proxy-servers\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '删除', item: '代理服务器' },
+  { re: /^POST \/v1\/tls-certificates$/, menu: '证书管理', page: '证书管理', verb: '新建', item: 'TLS 证书' },
+  { re: /^PUT \/v1\/tls-certificates\/[^/]+$/, menu: '证书管理', page: '证书管理', verb: '修改', item: 'TLS 证书' },
+  { re: /^DELETE \/v1\/tls-certificates\/[^/]+$/, menu: '证书管理', page: '证书管理', verb: '删除', item: 'TLS 证书' },
 
   // —— 细粒度业务动作（业务自报，无 HTTP 方法）——
   { re: /^set_mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '路由运行模式（监控 / 管控）' },
