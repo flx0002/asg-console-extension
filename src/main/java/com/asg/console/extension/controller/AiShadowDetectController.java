@@ -28,7 +28,6 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -43,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.asg.console.extension.aop.AllowAnonymous;
+import com.asg.console.extension.config.CollectorTokenVerifier;
 import com.asg.console.extension.constant.AsgPluginConstants;
 import com.asg.console.extension.controller.dto.CaptureConfigResponse;
 import com.asg.console.extension.controller.dto.CaptureConfigUpdateRequest;
@@ -125,9 +125,7 @@ public class AiShadowDetectController {
     private AiShadowService aiShadowService;
     private WasmPluginInstanceService wasmPluginInstanceService;
     private ApplicationEventPublisher eventPublisher;
-
-    @Value("${asg.collector-token:wnt-asg-collector-2026}")
-    private String collectorToken;
+    private CollectorTokenVerifier collectorTokenVerifier;
 
     @Resource
     public void setDetectEventService(AiShadowDetectEventService detectEventService) {
@@ -159,6 +157,11 @@ public class AiShadowDetectController {
         this.eventPublisher = eventPublisher;
     }
 
+    @Resource
+    public void setCollectorTokenVerifier(CollectorTokenVerifier collectorTokenVerifier) {
+        this.collectorTokenVerifier = collectorTokenVerifier;
+    }
+
     /**
      * Report detection events from security detection components. Internal
      * endpoint, protected by the collector token header.
@@ -169,7 +172,7 @@ public class AiShadowDetectController {
     public ResponseEntity<Response<Integer>> reportEvents(
         @RequestHeader(value = "X-Collector-Token", required = false) String token,
         @RequestBody DetectEventReportRequest request, HttpServletRequest servletRequest) {
-        if (!isCollectorTokenValid(token)) {
+        if (!collectorTokenVerifier.isValid(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         // 总开关关闭期间不落库任何事件：影子AI的四个上报方（detect/key-auth/pii/bypass）
@@ -323,7 +326,7 @@ public class AiShadowDetectController {
     @Operation(summary = "Get DNS shadow AI detection policy")
     public ResponseEntity<Response<DnsPolicyResponse>> getDnsPolicy(
         @RequestHeader(value = "X-Collector-Token", required = false) String token) {
-        if (!isCollectorTokenValid(token)) {
+        if (!collectorTokenVerifier.isValid(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return ResponseEntity.ok(Response.success(toPolicyResponse(dnsPolicyService.getPolicy())));
@@ -422,15 +425,6 @@ public class AiShadowDetectController {
             controls.put(key, StringUtils.defaultString(json.getString(key)));
         }
         return controls;
-    }
-
-    /**
-     * A missing/invalid collector token is an authentication failure (401), not a server
-     * error. AuthException is an unannotated RuntimeException that Spring maps to 500,
-     * which hides the real cause from collectors and monitoring.
-     */
-    private boolean isCollectorTokenValid(String token) {
-        return StringUtils.isNotBlank(collectorToken) && collectorToken.equals(token);
     }
 
     private DnsPolicyResponse toPolicyResponse(AiShadowDnsPolicy policy) {

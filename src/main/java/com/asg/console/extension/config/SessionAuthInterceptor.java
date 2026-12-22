@@ -8,6 +8,7 @@
  */
 package com.asg.console.extension.config;
 
+import com.asg.console.extension.util.AdminOperatorResolver;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -16,10 +17,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,8 +28,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-
-import com.asg.console.extension.util.AdminOperatorResolver;
 
 /**
  * Requires a console session for the ASG extension APIs ({@code /v1/**}) and restricts
@@ -51,6 +48,8 @@ import com.asg.console.extension.util.AdminOperatorResolver;
  * <ul>
  *   <li>{@code POST /v1/ai-shadow/detect-events} and {@code GET /v1/ai-shadow/dns-policy} verify
  *       {@code X-Collector-Token} inside the controller, so they are exempt here.</li>
+ *   <li>{@code GET /v1/ai-shadow/detect-mode} 由旁路采集器无会话轮询；
+ *       携带的 {@code X-Collector-Token} 与配置的 collector token 一致时放行。</li>
  *   <li>{@code /v1/config-version/backup/export} accepts {@code Authorization: Bearer <token>} when
  *       {@code asg.console.export-token} is configured (used by the offline upgrade script).</li>
  * </ul>
@@ -70,6 +69,9 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
             // so a session requirement here would silently stop capture.
             "GET /v1/ai-shadow/capture/config")));
 
+    /** 旁路采集器每 30 秒无会话轮询一次该接口（policy.go fetchMode）。 */
+    private static final String DETECT_MODE_ENDPOINT = "GET /v1/ai-shadow/detect-mode";
+
     private static final String CONFIG_ENDPOINT = "/system/config";
     private static final String EXPORT_ENDPOINT = "/v1/config-version/backup/export";
 
@@ -82,12 +84,15 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final ApplicationContext applicationContext;
+    private final CollectorTokenVerifier collectorTokenVerifier;
 
     @Value("${asg.console.export-token:}")
     private String exportToken;
 
-    public SessionAuthInterceptor(ApplicationContext applicationContext) {
+    public SessionAuthInterceptor(ApplicationContext applicationContext,
+        CollectorTokenVerifier collectorTokenVerifier) {
         this.applicationContext = applicationContext;
+        this.collectorTokenVerifier = collectorTokenVerifier;
     }
 
     @Override
@@ -102,6 +107,10 @@ public class SessionAuthInterceptor implements HandlerInterceptor {
             return true;
         }
         if (AdminOperatorResolver.isAuthenticated(request)) {
+            return true;
+        }
+        if (DETECT_MODE_ENDPOINT.equals(request.getMethod() + " " + path)
+            && collectorTokenVerifier.isValid(request.getHeader("X-Collector-Token"))) {
             return true;
         }
         if (EXPORT_ENDPOINT.equals(path) && bearerMatches(request.getHeader(HttpHeaders.AUTHORIZATION))) {
