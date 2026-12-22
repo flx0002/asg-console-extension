@@ -146,6 +146,9 @@ public class AiShadowCaptureConfigServiceImpl implements AiShadowCaptureConfigSe
      * 审计失败只告警不回滚——配置写入本身已成功，与既有审计语义一致。
      */
     private void writeCaptureAudit(String interfaces, String controls) {
+        if (com.asg.console.extension.config.AdminOperationAuditInterceptor.isRestoring()) {
+            return;
+        }
         try {
             long timestampMs = System.currentTimeMillis();
             String eventId = timestampMs + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);

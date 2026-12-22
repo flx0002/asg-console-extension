@@ -9,6 +9,7 @@
 package com.asg.console.extension.util;
 
 import java.lang.reflect.Method;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
@@ -46,6 +47,12 @@ public final class AdminOperatorResolver {
     private static final String OPERATOR_CONSOLE = "console";
     /** Console {@code SessionService} interface — looked up reflectively at runtime. */
     private static final String SESSION_SERVICE_CLASS = "com.alibaba.higress.console.service.SessionService";
+    /** Header injected by the trusted edge proxy: proxy_set_header X-Real-IP $remote_addr. */
+    private static final String HDR_X_REAL_IP = "X-Real-IP";
+    /** Override via -Dasg.trusted-proxy-cidrs=... for non-default topologies. */
+    private static final String PROP_TRUSTED_PROXY_CIDRS = "asg.trusted-proxy-cidrs";
+    /** Socket peers trusted to have rewritten X-Real-IP: loopback + Docker/Kind bridge. */
+    private static final String DEFAULT_TRUSTED_PROXY_CIDRS = "127.0.0.0/8,::1/128,172.16.0.0/12";
 
     private static volatile ApplicationContext applicationContext;
 
@@ -71,22 +78,103 @@ public final class AdminOperatorResolver {
         return OPERATOR_CONSOLE;
     }
 
-    /**
-     * Client IP of the current request, taken from the socket address ({@code getRemoteAddr()}).
-     * X-Forwarded-For is caller-controlled and intentionally ignored — the console ingress is
-     * rewritten by DNAT so the socket address already carries the real client IP.
-     */
+    /** Client IP of the current request, from the thread-bound request context. */
     public static String currentClientIp() {
         try {
             ServletRequestAttributes attrs =
                 (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
             if (attrs != null && attrs.getRequest() != null) {
-                return attrs.getRequest().getRemoteAddr();
+                return resolveClientIp(attrs.getRequest());
             }
         } catch (Exception e) {
             log.debug("No request context available for client IP resolution", e);
         }
         return "";
+    }
+
+    /**
+     * Resolve the auditable client IP. The edge nginx terminates TLS and OVERWRITES X-Real-IP
+     * with {@code $remote_addr}, so a caller-supplied value is discarded at the edge. We only
+     * trust that header when the socket peer is a known proxy (loopback / Docker-Kind bridge);
+     * otherwise fall back to the socket address so a direct connection cannot spoof an IP.
+     */
+    public static String resolveClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "";
+        }
+        String socketIp = request.getRemoteAddr();
+        if (isTrustedProxy(socketIp)) {
+            String realIp = firstToken(request.getHeader(HDR_X_REAL_IP));
+            if (isValidIp(realIp)) {
+                return realIp;
+            }
+        }
+        return socketIp == null ? "" : socketIp;
+    }
+
+    private static boolean isTrustedProxy(String ip) {
+        if (ip == null || ip.isEmpty()) {
+            return false;
+        }
+        String cidrs = System.getProperty(PROP_TRUSTED_PROXY_CIDRS, DEFAULT_TRUSTED_PROXY_CIDRS);
+        for (String cidr : cidrs.split(",")) {
+            if (cidrMatch(ip, cidr.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean cidrMatch(String ip, String cidr) {
+        try {
+            int slash = cidr.indexOf('/');
+            if (slash <= 0) {
+                return false;
+            }
+            byte[] a = InetAddress.getByName(ip).getAddress();
+            byte[] net = InetAddress.getByName(cidr.substring(0, slash)).getAddress();
+            int prefix = Integer.parseInt(cidr.substring(slash + 1));
+            if (a.length != net.length || prefix < 0 || prefix > a.length * 8) {
+                return false;
+            }
+            int full = prefix / 8;
+            for (int i = 0; i < full; i++) {
+                if (a[i] != net[i]) {
+                    return false;
+                }
+            }
+            int rem = prefix % 8;
+            if (rem != 0) {
+                int mask = 0xFF << (8 - rem);
+                if ((a[full] & mask) != (net[full] & mask)) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String firstToken(String value) {
+        if (value == null) {
+            return null;
+        }
+        int comma = value.indexOf(',');
+        String token = (comma >= 0 ? value.substring(0, comma) : value).trim();
+        return token.isEmpty() ? null : token;
+    }
+
+    private static boolean isValidIp(String value) {
+        if (value == null || value.isEmpty() || value.indexOf(',') >= 0 || value.indexOf(' ') >= 0) {
+            return false;
+        }
+        try {
+            InetAddress.getByName(value);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Resolve the operator from an explicit request. */

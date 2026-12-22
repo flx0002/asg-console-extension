@@ -20,6 +20,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.alibaba.higress.sdk.model.WasmPluginInstance;
+import com.asg.console.extension.config.AdminOperationAuditInterceptor;
 import com.asg.console.extension.model.ConfigVersionHistory;
 import com.asg.console.extension.repository.ConfigVersionHistoryRepository;
 
@@ -143,6 +144,15 @@ public class ConfigVersionService {
 
     /** Replay a controller-method envelope via reflection. */
     public void replay(String payloadJson) {
+        AdminOperationAuditInterceptor.beginRestore();
+        try {
+            replayInternal(payloadJson);
+        } finally {
+            AdminOperationAuditInterceptor.endRestore();
+        }
+    }
+
+    private void replayInternal(String payloadJson) {
         JSONObject envelope = JSON.parseObject(payloadJson);
         String controllerClass = envelope.getString("controller");
         String methodName = envelope.getString("method");

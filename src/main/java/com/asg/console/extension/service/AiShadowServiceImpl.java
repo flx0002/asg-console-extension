@@ -1786,6 +1786,11 @@ public class AiShadowServiceImpl implements AiShadowService {
      * @param mode target mode, may be null
      */
     private void writeAdminAudit(String action, String routeName, String consumerName, String mode) {
+        // 配置恢复/导入重放时抑制业务审计：这是一次运维恢复，不是用户逐项改影子AI；
+        // 且跳过 markWritten 让 HTTP 拦截器正常记录"恢复/导入"本身。
+        if (com.asg.console.extension.config.AdminOperationAuditInterceptor.isRestoring()) {
+            return;
+        }
         try {
             long timestampMs = System.currentTimeMillis();
             String operator = resolveOperator();

@@ -284,7 +284,6 @@ echo "=== 2c. 菜单裁剪（ASG 定制清单，与 baseline 解耦）==="
 # 匹配 8 空格缩进的顶级块（name/path/icon）；每项都做硬校验，缺失、重复、
 # icon 不唯一或字段落点不对一律中止构建，杜绝「静默回滚」。
 HIDDEN_MENUS=(
-  menu.serviceSources
   menu.serviceList
   menu.routeConfig
   menu.domainManagement

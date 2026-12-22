@@ -45,9 +45,13 @@ import com.alibaba.higress.sdk.service.ai.LlmProviderService;
 import com.alibaba.higress.sdk.service.consumer.ConsumerService;
 import com.asg.console.extension.controller.AuditChainController;
 import com.asg.console.extension.controller.BehaviorAnalysisController;
+import com.asg.console.extension.model.AiShadowCaptureConfig;
+import com.asg.console.extension.model.AiShadowDnsPolicy;
 import com.asg.console.extension.model.ConfigBackupLog;
 import com.asg.console.extension.model.ConfigVersionHistory;
 import com.asg.console.extension.repository.ConfigBackupLogRepository;
+import com.asg.console.extension.service.AiShadowCaptureConfigService;
+import com.asg.console.extension.service.AiShadowDnsPolicyService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -84,13 +88,19 @@ public class ConfigBackupService {
 
     /** Restore order matters: certificates/services first, consumers last. */
     private static final String[] DOMAIN_ORDER = {"tls-certificate", "service-source", "proxy-server", "domain",
-        "route", "consumer", "ai-provider", "ai-route", "plugin-instance", "system", "audit", "behavior"};
+        "route", "consumer", "ai-provider", "ai-route", "plugin-instance", "system", "audit", "behavior",
+        "shadow-dns-policy", "shadow-capture-config"};
 
     private static final String FORK_CTRLS = "com.alibaba.higress.console.controller.";
     private static final String PLUGIN_CTRLS = FORK_CTRLS + "WasmPluginInstancesController";
     private static final String SYSTEM_CTRL = FORK_CTRLS + "SystemController";
     private static final String SYSTEM_SERVICE = FORK_CTRLS.replace("controller.", "service.") + "SystemService";
     private static final String UPDATE_HIGRESS_CONFIG_REQUEST = FORK_CTRLS + "dto.UpdateHigressConfigRequest";
+    private static final String SHADOW_DETECT_CTRL = "com.asg.console.extension.controller.AiShadowDetectController";
+    private static final String DNS_POLICY_UPDATE_REQ =
+        "com.asg.console.extension.controller.dto.DnsPolicyUpdateRequest";
+    private static final String CAPTURE_CONFIG_UPDATE_REQ =
+        "com.asg.console.extension.controller.dto.CaptureConfigUpdateRequest";
 
     private final ConfigVersionService versionService;
     private final ConfigBackupLogRepository backupLogRepository;
@@ -117,6 +127,8 @@ public class ConfigBackupService {
 
             JSONArray domains = root.getJSONArray("domains");
             String encrypted = encrypt(root.toJSONString());
+            com.asg.console.extension.config.AdminOperationAuditInterceptor.setConfigBackupDetail(
+                "导出整机配置备份：" + domains.size() + " 个配置域");
             logBackup("export", fileName, domains.size(), "success", null);
             return encrypted;
         } catch (Exception e) {
@@ -144,6 +156,10 @@ public class ConfigBackupService {
             root.put("domains", collectAllDomains());
             int count = countItems(root);
             versionService.record(SNAPSHOT_CATEGORY, SNAPSHOT_KEY, root.toJSONString(), operator, source);
+            if (!"pre-restore".equals(source) && !"pre-import".equals(source)) {
+                com.asg.console.extension.config.AdminOperationAuditInterceptor.setConfigBackupDetail(
+                    "保存整机配置快照：" + count + " 个配置项");
+            }
             logBackup("snapshot", "snapshot-" + source, count, "success", null);
             return count;
         } catch (Exception e) {
@@ -182,7 +198,10 @@ public class ConfigBackupService {
         JSONObject root = JSON.parseObject(snapshot.getPayloadJson());
         // anchor: whole-machine snapshot of the current config so the restore can be reverted
         takeSnapshot("pre-restore", "admin");
-        return restoreDomains(root);
+        int restored = restoreDomains(root);
+        com.asg.console.extension.config.AdminOperationAuditInterceptor.setConfigBackupDetail(
+            "恢复整机配置快照 v" + snapshot.getVersionId() + "：" + restored + " 个配置项");
+        return restored;
     }
 
     private int restoreDomains(JSONObject root) {
@@ -231,6 +250,8 @@ public class ConfigBackupService {
             takeSnapshot("pre-import", "admin");
 
             int count = restoreDomains(root);
+            com.asg.console.extension.config.AdminOperationAuditInterceptor.setConfigBackupDetail(
+                "导入整机配置备份：" + count + " 个配置项");
             logBackup("import", "imported-" + System.currentTimeMillis() + ".asgbak", count, "success", null);
             return count;
         } catch (Exception e) {
@@ -258,6 +279,8 @@ public class ConfigBackupService {
         domains.add(collectSystem());
         domains.add(collectMapConfig("audit", AuditChainController.class, "getAuditConfig", "updateAuditConfig"));
         domains.add(collectMapConfig("behavior", BehaviorAnalysisController.class, "getConfig", "updateConfig"));
+        domains.add(collectShadowDnsPolicy());
+        domains.add(collectShadowCaptureConfig());
         return domains;
     }
 
@@ -372,6 +395,66 @@ public class ConfigBackupService {
             }
         }
         return v;
+    }
+
+    /**
+     * Collect the shadow-AI DNS policy (detection mode + authorized domains).
+     * The authoritative value lives in the ai_shadow_dns_policy table; the
+     * authorized-domain metadata table is display-only and is not snapshotted.
+     * Restore replays the controller update so admin audit + channel derivation
+     * stay on the same path as a manual configuration.
+     */
+    private JSONObject collectShadowDnsPolicy() throws Exception {
+        JSONObject domain = newDomain("shadow-dns-policy");
+        AiShadowDnsPolicyService service = applicationContext.getBean(AiShadowDnsPolicyService.class);
+        AiShadowDnsPolicy policy = service.getPolicy();
+        if (policy != null) {
+            List<String> domains = new java.util.ArrayList<String>();
+            if (policy.getAuthorizedDomains() != null) {
+                for (String d : policy.getAuthorizedDomains().split(",")) {
+                    if (d != null && !d.trim().isEmpty()) {
+                        domains.add(d.trim());
+                    }
+                }
+            }
+            JSONObject value = new JSONObject(true);
+            value.put("mode", policy.getMode());
+            value.put("authorizedDomains", domains);
+            addInstance(domain, "dns-policy",
+                buildEnvelopeTyped(SHADOW_DETECT_CTRL, "updateDnsPolicy",
+                    new String[] {DNS_POLICY_UPDATE_REQ}, value));
+        }
+        return domain;
+    }
+
+    /**
+     * Collect the shadow-AI bypass capture config (capture interfaces +
+     * per-interface reinjection control ports). Restore replays the controller
+     * update so the collector hot-reload path stays identical to manual config.
+     */
+    private JSONObject collectShadowCaptureConfig() throws Exception {
+        JSONObject domain = newDomain("shadow-capture-config");
+        AiShadowCaptureConfigService service = applicationContext.getBean(AiShadowCaptureConfigService.class);
+        AiShadowCaptureConfig config = service.getConfig();
+        if (config != null) {
+            List<String> ifaces = new java.util.ArrayList<String>();
+            if (config.getCaptureInterfaces() != null) {
+                for (String i : config.getCaptureInterfaces().split(",")) {
+                    if (i != null && !i.trim().isEmpty()) {
+                        ifaces.add(i.trim());
+                    }
+                }
+            }
+            Object controls = config.getControlInterfaces() == null
+                ? new JSONObject(true) : JSON.parseObject(config.getControlInterfaces());
+            JSONObject value = new JSONObject(true);
+            value.put("interfaces", ifaces);
+            value.put("controlInterfaces", controls);
+            addInstance(domain, "capture-config",
+                buildEnvelopeTyped(SHADOW_DETECT_CTRL, "updateCaptureConfig",
+                    new String[] {CAPTURE_CONFIG_UPDATE_REQ}, value));
+        }
+        return domain;
     }
 
     // ------------------------------------------------------------------ helpers

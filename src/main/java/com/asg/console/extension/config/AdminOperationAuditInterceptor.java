@@ -47,6 +47,10 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
     private static final String OPERATOR_CONSOLE = "console";
     /** High-frequency data-plane batch upload; auditing it would flood the table. */
     private static final String DATA_PLANE_REPORT_PATH = "/v1/ai-shadow/detect-events";
+    /** Detail prepared by ConfigBackupService for config-version operations. */
+    private static final String CONFIG_BACKUP_DETAIL_ATTR = "asg.configBackupDetail";
+    /** True while snapshot restore / backup import replays controller methods. */
+    private static final ThreadLocal<Boolean> RESTORING = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private final AuditChainService auditChainService;
 
@@ -59,6 +63,27 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
         RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
         if (attrs != null) {
             attrs.setAttribute(WRITTEN_ATTR, Boolean.TRUE, RequestAttributes.SCOPE_REQUEST);
+        }
+    }
+
+    /** Mark the current thread as replaying a backup restore; business audits are suppressed. */
+    public static void beginRestore() {
+        RESTORING.set(Boolean.TRUE);
+    }
+
+    public static void endRestore() {
+        RESTORING.remove();
+    }
+
+    public static boolean isRestoring() {
+        return Boolean.TRUE.equals(RESTORING.get());
+    }
+
+    /** Attach a user-readable detail for the current config-version request. */
+    public static void setConfigBackupDetail(String detail) {
+        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs != null && detail != null) {
+            attrs.setAttribute(CONFIG_BACKUP_DETAIL_ATTR, detail, RequestAttributes.SCOPE_REQUEST);
         }
     }
 
@@ -112,7 +137,11 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
             // The request body itself is still never read (no wrapping filter).
             String auditSummary = request.getHeader("X-Asg-Audit-Summary");
             String detail = null;
-            if (auditSummary != null && !auditSummary.isEmpty()) {
+            Object prepared = request.getAttribute(CONFIG_BACKUP_DETAIL_ATTR);
+            if (prepared instanceof String && !((String) prepared).isEmpty()) {
+                detail = (String) prepared;
+            }
+            if ((detail == null || detail.isEmpty()) && auditSummary != null && !auditSummary.isEmpty()) {
                 try {
                     detail = java.net.URLDecoder.decode(auditSummary, "UTF-8");
                 } catch (Exception e) {
@@ -127,9 +156,10 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
             if (detail != null && !detail.isEmpty()) {
                 entry.put("detail", detail.length() > 200 ? detail.substring(0, 200) : detail);
             }
-            // X-Forwarded-For is caller-controlled; keep the socket address as the
-            // auditable client_ip and store the header separately for reference only.
-            entry.put("client_ip", request.getRemoteAddr());
+            // Trust X-Real-IP only when the socket peer is a trusted edge proxy (see
+            // AdminOperatorResolver.resolveClientIp); the edge overwrites it with
+            // $remote_addr so caller-supplied values cannot spoof. Keep raw XFF for forensics.
+            entry.put("client_ip", AdminOperatorResolver.resolveClientIp(request));
             String forwarded = request.getHeader("X-Forwarded-For");
             if (forwarded != null && !forwarded.isEmpty()) {
                 entry.put("forwarded_for", forwarded);
@@ -192,7 +222,7 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
         if (path == null) {
             return null;
         }
-        if (path.contains("/export")) {
+        if (path.contains("/export") && !path.startsWith("/v1/config-version/")) {
             return "导出审计数据";
         }
         String[] segments = path.split("/");
@@ -230,7 +260,16 @@ public class AdminOperationAuditInterceptor implements HandlerInterceptor {
         }
         // /v1/config-version/*
         if (segments.length >= 4 && "config-version".equals(segments[2])) {
-            return "DELETE".equals(method) ? "删除配置备份" : "创建配置备份快照";
+            if (path.contains("/backup/export")) {
+                return "导出整机配置备份";
+            }
+            if (path.contains("/backup/import")) {
+                return "导入整机配置备份";
+            }
+            if (path.contains("/restore")) {
+                return "恢复整机配置快照";
+            }
+            return "创建整机配置快照";
         }
         // /v1/ai-shadow/*  (business self-report normally covers these; keep a fallback)
         if (segments.length >= 4 && "ai-shadow".equals(segments[2])) {

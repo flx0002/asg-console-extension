@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Card, Table, Tag, Button, message, Space, Popconfirm, Upload, Modal, Drawer } from 'antd';
+import React from 'react';
+import { Card, Table, Tag, Button, message, Space, Popconfirm, Upload, Modal } from 'antd';
 import { useRequest } from 'ahooks';
 import {
   getConfigSnapshots,
@@ -7,7 +7,6 @@ import {
   restoreConfigSnapshot,
   exportConfigBackup,
   importConfigBackup,
-  getConfigBackupLogs,
 } from '@/services/config-version';
 import { useTranslation } from 'react-i18next';
 
@@ -32,7 +31,6 @@ const formatTime = (v: any): string => {
 
 const ConfigSnapshots: React.FC = () => {
   const { t } = useTranslation();
-  const [backupLogVisible, setBackupLogVisible] = useState(false);
 
   const {
     data: snapshots,
@@ -127,7 +125,6 @@ const ConfigSnapshots: React.FC = () => {
       title={t('configVersion.title')}
       extra={
         <Space>
-          <Button onClick={() => setBackupLogVisible(true)}>{t('configVersion.backupLogs')}</Button>
           <Upload
             accept=".asgbak"
             showUploadList={false}
@@ -160,42 +157,9 @@ const ConfigSnapshots: React.FC = () => {
         locale={{ emptyText: t('configVersion.noSnapshots') }}
       />
 
-      <Drawer
-        title={t('configVersion.backupLogs')}
-        width={720}
-        open={backupLogVisible}
-        onClose={() => setBackupLogVisible(false)}
-      >
-        <BackupLogs />
-      </Drawer>
     </Card>
   );
 };
 
-const BackupLogs: React.FC = () => {
-  const { t } = useTranslation();
-  const { data: logs } = useRequest(async () => {
-    const res: any = await getConfigBackupLogs();
-    return res?.data || res || [];
-  });
-  return (
-    <Table
-      rowKey="id"
-      size="small"
-      columns={[
-        { title: t('configVersion.action'), dataIndex: 'action', key: 'action' },
-        { title: t('configVersion.fileName'), dataIndex: 'fileName', key: 'fileName' },
-        { title: t('configVersion.count'), dataIndex: 'domainCount', key: 'domainCount' },
-        { title: t('configVersion.result'),
-          dataIndex: 'result',
-          key: 'result',
-          render: (v: string) => <Tag color={v === 'success' ? 'green' : 'red'}>{v}</Tag> },
-        { title: t('configVersion.time'), dataIndex: 'createdAt', key: 'createdAt', render: formatTime },
-      ]}
-      dataSource={logs || []}
-      pagination={false}
-    />
-  );
-};
 
 export default ConfigSnapshots;

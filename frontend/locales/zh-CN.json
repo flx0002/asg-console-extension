@@ -1181,7 +1181,6 @@
   "configVersion.invalidFile": "请选择 .asgbak 备份文件",
   "configVersion.importConfirmTitle": "确认导入整机备份？",
   "configVersion.importConfirmContent": "导入将覆盖当前全部配置（恢复前会自动快照当前配置，可再回退）。",
-  "configVersion.backupLogs": "操作日志",
   "configVersion.action": "动作",
   "configVersion.fileName": "文件名",
   "configVersion.count": "对象数",

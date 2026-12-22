@@ -29,7 +29,3 @@ export const importConfigBackup = (content: string): Promise<any> => {
   return request.post('/v1/config-version/backup/import', { content });
 };
 
-// 快照/备份操作日志
-export const getConfigBackupLogs = (): Promise<any> => {
-  return request.get('/v1/config-version/backup/logs');
-};
