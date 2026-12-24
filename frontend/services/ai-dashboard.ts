@@ -53,11 +53,12 @@ export interface MetricSeries {
  * 执行即时 PromQL 查询，返回序列列表。
  * 失败时抛出带上下文的错误，交由页面展示错误态，避免静默空白。
  */
-export async function queryProm(expr: string): Promise<MetricSeries[]> {
+export async function queryProm(expr: string, signal?: AbortSignal): Promise<MetricSeries[]> {
   const uid = await resolvePromUid();
   const url = `${GRAFANA_PROXY}/proxy/uid/${encodeURIComponent(uid)}/api/v1/query`;
   const resp = await fetch(`${url}?query=${encodeURIComponent(expr)}`, {
     credentials: 'same-origin',
+    signal,
   });
   if (!resp.ok) throw new Error(`PromQL 查询失败: HTTP ${resp.status}`);
   const body = await resp.json();
@@ -103,6 +104,7 @@ export async function queryPromRange(
   start: number,
   end: number,
   step = 60,
+  signal?: AbortSignal,
 ): Promise<MetricSeries[]> {
   const uid = await resolvePromUid();
   const url = `${GRAFANA_PROXY}/proxy/uid/${encodeURIComponent(uid)}/api/v1/query_range`;
@@ -111,6 +113,7 @@ export async function queryPromRange(
     `&start=${start}&end=${end}&step=${step}`;
   const resp = await fetch(`${url}?${params}`, {
     credentials: 'same-origin',
+    signal,
   });
   if (!resp.ok) throw new Error(`PromQL 范围查询失败: HTTP ${resp.status}`);
   const body = await resp.json();
