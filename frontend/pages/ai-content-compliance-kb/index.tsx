@@ -73,7 +73,7 @@ function flattenCategories(sections: any[]): ComplianceKbCategory[] {
 }
 
 const ComplianceKbPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchText, setSearchText] = useState('');
 
@@ -240,7 +240,8 @@ const ComplianceKbPage: React.FC = () => {
       title: t('complianceKb.colSource'), dataIndex: 'source', key: 'source', width: 90,
       render: (v: string) => {
         const colors: Record<string, string> = { online: 'blue', offline: 'cyan', rollback: 'purple', builtin: 'default' };
-        return <Tag color={colors[v] || 'default'}>{v || '-'}</Tag>;
+        const key = v ? `kbSourceType.${v}` : '';
+        return <Tag color={colors[v] || 'default'}>{(key && i18n.exists(key) ? t(key) : v) || '-'}</Tag>;
       },
     },
     { title: t('complianceKb.colOperator'), dataIndex: 'operator', key: 'operator', width: 100 },
@@ -332,7 +333,7 @@ const ComplianceKbPage: React.FC = () => {
         {activeVersion && (
           <Descriptions bordered size="small" column={3} style={{ marginBottom: 16 }}>
             <Descriptions.Item label={t('complianceKb.colVersion')}>{activeVersion.versionNo}</Descriptions.Item>
-            <Descriptions.Item label={t('complianceKb.colSource')}><Tag>{activeVersion.source}</Tag></Descriptions.Item>
+            <Descriptions.Item label={t('complianceKb.colSource')}><Tag>{(() => { const k = activeVersion.source ? `kbSourceType.${activeVersion.source}` : ''; return (k && i18n.exists(k) ? t(k) : activeVersion.source) || '-'; })()}</Tag></Descriptions.Item>
             <Descriptions.Item label={t('complianceKb.colCreatedAt')}>{formatDateTime(activeVersion.createdAt)}</Descriptions.Item>
             <Descriptions.Item label={t('complianceKb.colCategories')}>{activeVersion.categoryCount}</Descriptions.Item>
             <Descriptions.Item label={t('complianceKb.colKeywords')}>{activeVersion.keywordCount}</Descriptions.Item>

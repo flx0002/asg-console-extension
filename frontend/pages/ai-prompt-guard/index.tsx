@@ -118,15 +118,16 @@ const defaultFormState: FormState = {
   allowRules: defaultAllowRules,
   keywordRules: buildDefaultKeywordRules(),
   advisoryRules: buildDefaultAdvisoryRules(),
-  rejectMessage: '请求包含违规内容，已被拦截',
+  rejectMessage: '',
 };
 
 const AiPromptGuardPage: React.FC = () => {
   const { t } = useTranslation();
+  const defaultRejectMessage = t('aiContentSec.promptGuard.defaultRejectMessage');
   const scope = useRouteScope(PLUGIN_NAME);
   const [enabled, setEnabled] = useState(false);
-  const [form, setForm] = useState<FormState>({ ...defaultFormState });
-  const [initialForm, setInitialForm] = useState<FormState>({ ...defaultFormState });
+  const [form, setForm] = useState<FormState>({ ...defaultFormState, rejectMessage: defaultRejectMessage });
+  const [initialForm, setInitialForm] = useState<FormState>({ ...defaultFormState, rejectMessage: defaultRejectMessage });
   const [pluginData, setPluginData] = useState<any>(null);
 
   const [ruleModal, setRuleModal] = useState<{ open: boolean; kind: 'deny' | 'allow'; idx: number; item: RuleItem }>({
@@ -153,7 +154,7 @@ const AiPromptGuardPage: React.FC = () => {
                 // 词库透传：优先取存量，缺失时回落内置基线，保证保存不会清空词库
                 keywordRules: cfg.keywordRules ?? defaultFormState.keywordRules,
                 advisoryRules: cfg.advisoryRules ?? defaultFormState.advisoryRules,
-                rejectMessage: cfg.rejectMessage ?? defaultFormState.rejectMessage,
+                rejectMessage: cfg.rejectMessage ?? defaultRejectMessage,
               };
               setForm(parsed);
               setInitialForm(parsed);
@@ -396,7 +397,7 @@ const AiPromptGuardPage: React.FC = () => {
           <Input
             value={form.rejectMessage}
             onChange={(e) => updateField('rejectMessage', e.target.value)}
-            placeholder={defaultFormState.rejectMessage}
+            placeholder={defaultRejectMessage}
           />
         </div>
       </Card>

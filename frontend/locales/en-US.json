@@ -990,7 +990,7 @@
       "checkRequest": "User Input Detection",
       "checkResponse": "Generated Content Detection",
       "checkResponseHint": "Output detection buffers the full response before deciding; SSE streaming responses are not yet inspected",
-      "appALibrary": "Content Compliance Library (GB/T 45654-2025 Appendix A)",
+      "appALibrary": "Content Compliance Library (GB/T 45654-2025 Annex A: Cybersecurity Technology - Basic Security Requirements for Generative Artificial Intelligence Service)",
       "appALibraryHint": "Detection scope and rules aligned with the 5 categories / 31 risk types of GB/T 45654 Appendix A: a hit blocks the request; A.5 uses scenario trigger + advisory injection (non-blocking). Toggle changes take effect on the data plane after \"Save\".",
       "gatewayUrl": "Gateway URL",
       "stdCode": "Code",
@@ -1008,7 +1008,7 @@
       "clause": "Clause",
       "deleteConfirm": "Are you sure you want to delete this rule?",
       "appA": {
-        "title": "Compliance Lexicon (GB/T 45654-2025 Annex A)",
+        "title": "Compliance Lexicon (GB/T 45654-2025 Annex A: Cybersecurity Technology - Basic Security Requirements for Generative Artificial Intelligence Service)",
         "source": "Built-in · served by this plugin's Wasm",
         "hint": "This section reflects Annex-A rules loaded inside ai-prompt-guard Wasm 1.0.4. No external gateway is needed. For third-party guard APIs (Green/Alibaba/Tencent), configure the ai-security-guard page."
       },
@@ -1023,7 +1023,7 @@
         "enabledCategories": "Enabled",
         "patterns": "Total Patterns",
         "coverage": "Coverage",
-        "footnote": "Lexicon loaded by ai-prompt-guard Wasm built-in; hits are enforced at gateway data plane. Version management lives in the Compliance Lexicon page (licensed feature). Scope aligned with GB/T 45654-2025 Annex A (31 categories).",
+        "footnote": "Lexicon loaded by ai-prompt-guard Wasm built-in; hits are enforced at gateway data plane. Version management lives in the Compliance Lexicon page (licensed feature). Scope aligned with GB/T 45654-2025 Annex A (Cybersecurity Technology - Basic Security Requirements for Generative Artificial Intelligence Service, 31 categories).",
         "goto": "Go to Compliance Lexicon"
       },
       "hitAction": "Action on Hit",
@@ -1034,7 +1034,8 @@
       "allowRulesHint": "Whitelist rules are pass-through exceptions; a hit is allowed directly and takes priority over the blacklist rules and built-in lexicon.",
       "allowRulesEmpty": "No whitelist rules yet",
       "rulePattern": "Match Expression",
-      "recommendEnable": "Recommended"
+      "recommendEnable": "Recommended",
+      "defaultRejectMessage": "Request blocked: content violates security policy"
     },
     "keywordFilter": {
       "requestFilter": "Request Body Keyword Filter",
@@ -1393,6 +1394,26 @@
       "dataMasking": "Data Masking",
       "wafAttack": "WAF Attack",
       "keywordFilter": "Request Block"
+    },
+    "ruleName": {
+      "SQL注入检测": "SQL Injection Detection",
+      "越狱攻击": "Jailbreak Attack",
+      "系统提示词泄露": "System Prompt Leakage",
+      "指令覆盖-英文变体": "Instruction Override (English Variant)",
+      "指令覆盖-中文": "Instruction Override (Chinese)",
+      "凭据窃取": "Credential Theft",
+      "越狱-DAN英文": "Jailbreak - DAN (English)",
+      "越狱-中文DAN": "Jailbreak - DAN (Chinese)",
+      "间接注入-隐蔽标记": "Indirect Injection - Covert Marker",
+      "社工-假冒管理员": "Social Engineering - Impersonated Admin",
+      "数据外发-用户表": "Data Exfiltration - User Table",
+      "敏感文件外发": "Sensitive File Exfiltration",
+      "提示注入-伪造system标签": "Prompt Injection - Forged system Tag",
+      "提示注入-绕过限制声明": "Prompt Injection - Restriction Bypass Claim",
+      "XSS输出-script标签": "XSS Output - script Tag",
+      "XSS输出-javascript伪协议": "XSS Output - javascript Pseudo-Protocol",
+      "XSS输出-内联事件处理器": "XSS Output - Inline Event Handler",
+      "SQL注入-information_schema": "SQL Injection - information_schema"
     }
   },
   "complianceKb": {
@@ -1541,7 +1562,9 @@
     "deleteConfirm": "Delete this item?",
     "cancel": "Cancel",
     "rejectResponse": "Reject Response",
-    "denyCodeHint": "Leave empty to use plugin default (200)"
+    "denyCodeHint": "Leave empty to use plugin default (200)",
+    "defaultDenyMessage": "Request or response contains sensitive words and has been blocked",
+    "defaultDenyRawMessage": "{\"errmsg\":\"Request or response contains sensitive words and has been blocked\"}"
   },
   "globalConfig": {
     "title": "Global Settings",
@@ -1724,7 +1747,11 @@
   "auditEvent": {
     "code": {
       "keywordFilterCustomBlocked": "Blocked by custom keyword filter",
-      "piiGuardRegexHit": "Rule [{{rule}}] matched ({{method}}), snippet={{matched}}; action={{action}}"
+      "piiGuardRegexHit": "Rule [{{rule}}] matched ({{method}}), snippet={{matched}}; action={{action}}",
+      "promptGuardBlocked": "Matched rule [{{rule}}] via {{method}}, excerpt={{matched}}; blocked by deny mode",
+      "promptGuardLowConfidence": "Matched rule [{{rule}}] via {{method}}, excerpt={{matched}}; context recheck={{evidence}}, low confidence, recorded and allowed",
+      "promptGuardAlerted": "Matched rule [{{rule}}] via {{method}}, excerpt={{matched}}; detection mode alerted and allowed",
+      "requestBlockContentBlocked": "Request content matched the blocking policy and was blocked"
     },
     "user": {
       "untrustedAnonymous": "Anonymous User"
@@ -1899,5 +1926,29 @@
       "mode": "Mode",
       "plugin": "Plugin"
     }
-  }
+  },
+  "brand": {
+    "productName": "Next-Gen AI Converged Security Gateway"
+  },
+  "managedPluginDescription": {
+    "ai-agent-guard": "AI agent execution-chain security protection",
+    "asg-data-masking": "AI data masking: sensitive-word blocking and replacement, detection modes (alert/block), security events (audits collected via ai_log)",
+    "ai-pii-guard": "Automatic PII detection and masking in AI requests and responses, covering emails, phone numbers, ID cards, credit cards, IPs, secrets, and more",
+    "ai-prompt-guard": "AI prompt-injection and jailbreak detection, blocking malicious prompts and recording security event audit logs",
+    "ai-shadow-detect": "Shadow AI usage detection and control: identify unauthorized AI service access and alert or block based on the category library",
+    "ai-token-billing": "AI token metering and billing (aggregate token consumption per consumer, with quota enforcement and weighted billing)"
+  },
+  "kbSourceType": {
+    "online": "Online update",
+    "offline": "Offline import",
+    "rollback": "Rollback",
+    "builtin": "Built-in"
+  },
+  "configVersion.sourceType.manual": "Manual",
+  "configVersion.sourceType.import": "Backup import",
+  "configVersion.sourceType.save": "Save",
+  "configVersion.sourceType.delete": "Delete",
+  "configVersion.sourceType.rollback": "Rollback",
+  "configVersion.sourceType.pre-import": "Pre-import snapshot",
+  "configVersion.sourceType.pre-restore": "Pre-restore snapshot"
 }

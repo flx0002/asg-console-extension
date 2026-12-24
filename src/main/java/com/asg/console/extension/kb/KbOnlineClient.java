@@ -44,7 +44,8 @@ public class KbOnlineClient {
     public OnlineKbPackage fetchLatestKb(String baseUrl) {
         String base = normalize(baseUrl);
         if (base.isEmpty()) {
-            throw new ValidationException("在线更新未配置：请先设置更新服务器地址");
+            throw new ValidationException(I18nMessage.zh("在线更新未配置：请先设置更新服务器地址",
+                "Online update is not configured: set the update server address first"));
         }
         OnlineKbPackage pkg = new OnlineKbPackage();
         pkg.setBundle(fetchBundle(base, "/kb/latest", "KB"));
@@ -58,7 +59,8 @@ public class KbOnlineClient {
     public OnlineKbPackage fetchLatestComplianceKb(String baseUrl) {
         String base = normalize(baseUrl);
         if (base.isEmpty()) {
-            throw new ValidationException("在线更新未配置：请先设置更新服务器地址");
+            throw new ValidationException(I18nMessage.zh("在线更新未配置：请先设置更新服务器地址",
+                "Online update is not configured: set the update server address first"));
         }
         OnlineKbPackage pkg = new OnlineKbPackage();
         pkg.setBundle(fetchBundle(base, "/compliance-kb/latest", "词库"));

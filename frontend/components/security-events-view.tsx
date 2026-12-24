@@ -23,7 +23,7 @@ import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment';
 import { getSecurityEvents } from '@/services/audit-chain-service';
-import { formatEventTime, normalizeDisposition, redactContent, renderEventDetail, fieldText, fieldColor } from '@/components/audit-event-format';
+import { formatEventTime, formatRuleName, normalizeDisposition, redactContent, renderEventDetail, fieldText, fieldColor } from '@/components/audit-event-format';
 
 const { RangePicker } = DatePicker;
 
@@ -328,13 +328,20 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
       key: 'rule',
       width: 200,
       ellipsis: true,
+      render: (v: string) => formatRuleName(v, t),
     },
     {
       title: t('securityEvents.col.snippet'),
       dataIndex: 'snippet',
       key: 'snippet',
       ellipsis: true,
-      render: (v: string) => (<Tooltip title={v}><span>{v || '-'}</span></Tooltip>),
+      render: (v: string, r: EventRow) => {
+        const ev = r.detail?.event || {};
+        const text = !zh && ev.detail_code === 'request_block.content_blocked'
+          ? t('auditEvent.code.requestBlockContentBlocked')
+          : v;
+        return (<Tooltip title={text}><span>{text || '-'}</span></Tooltip>);
+      },
     },
     {
       title: t('securityEvents.col.sourceIp'),

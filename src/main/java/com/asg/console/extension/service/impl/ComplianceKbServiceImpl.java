@@ -32,6 +32,7 @@ import com.asg.console.extension.controller.dto.ComplianceKbVersionView;
 import com.asg.console.extension.controller.dto.KbLicenseStatus;
 import com.asg.console.extension.controller.exception.AuthException;
 import com.asg.console.extension.kb.ComplianceKbBundle;
+import com.asg.console.extension.kb.I18nMessage;
 import com.asg.console.extension.kb.KbComplianceGatewaySync;
 import com.asg.console.extension.kb.KbCrypto;
 import com.asg.console.extension.kb.KbFeatureCatalog;
@@ -198,7 +199,8 @@ public class ComplianceKbServiceImpl implements ComplianceKbService {
     public ComplianceKbVersionView onlineUpdate(String operator) {
         String onlineUrl = kbSettingService == null ? "" : kbSettingService.effectiveOnlineUrl();
         if (!onlineClient.isEnabled(onlineUrl)) {
-            throw new ValidationException("在线更新未配置：请先在「系统配置 › KB 在线更新」设置更新服务器地址");
+            throw new ValidationException(I18nMessage.zh("在线更新未配置：请先在「系统配置 › KB 在线更新」设置更新服务器地址",
+                "Online update is not configured: set the update server address under System Settings > KB Online Update first"));
         }
         // 在线分发的 bundle 即为 .wnt 的 Base64；授权门控与校签/解密在 importWntBundle 内统一执行。
         // 拉取失败（服务器不可达/返回异常）属可恢复运营故障，转成用户可读业务错误，避免裸栈 500。
@@ -209,7 +211,8 @@ public class ComplianceKbServiceImpl implements ComplianceKbService {
             throw e;
         } catch (Exception e) {
             log.warn("Compliance KB online update: fetch failed (url={}): {}", onlineUrl, e.getMessage());
-            throw new ValidationException("在线更新失败：无法连接词库在线更新服务器，请确认地址正确且服务可用，或改用离线导入");
+            throw new ValidationException(I18nMessage.zh("在线更新失败：无法连接词库在线更新服务器，请确认地址正确且服务可用，或改用离线导入",
+                "Online update failed: cannot connect to the Compliance Lexicon online update server. Verify the address and service availability, or use offline import instead"));
         }
         return importWntBundle(pkg.getBundle(), ComplianceKbVersion.SRC_ONLINE, operator);
     }

@@ -29,6 +29,7 @@ import com.alibaba.higress.sdk.exception.ValidationException;
 import com.asg.console.extension.controller.dto.KbMeta;
 import com.asg.console.extension.controller.exception.AuthException;
 import com.asg.console.extension.kb.KbBundle;
+import com.asg.console.extension.kb.I18nMessage;
 import com.asg.console.extension.kb.KbCrypto;
 import com.asg.console.extension.kb.KbGatewaySync;
 import com.asg.console.extension.kb.KbOnlineClient;
@@ -204,7 +205,8 @@ public class AiKbServiceImpl implements AiKbService {
         // 地址解析每次即时进行，改后立即生效、无需重启。
         String onlineUrl = kbSettingService == null ? "" : kbSettingService.effectiveOnlineUrl();
         if (!onlineClient.isEnabled(onlineUrl)) {
-            throw new ValidationException("在线更新未配置：请先在「系统配置 › KB 在线更新」设置更新服务器地址");
+            throw new ValidationException(I18nMessage.zh("在线更新未配置：请先在「系统配置 › KB 在线更新」设置更新服务器地址",
+                "Online update is not configured: set the update server address under System Settings > KB Online Update first"));
         }
         // 授权门控与校签/解密在 importWntBundle 内统一执行；在线分发的 bundle 即为 .wnt 的 Base64。
         // 在线服务器不可达/返回异常属可恢复的运营故障，转成用户可读业务错误，避免裸异常栈以 500 抛给前端。
@@ -215,7 +217,8 @@ public class AiKbServiceImpl implements AiKbService {
             throw e;
         } catch (Exception e) {
             log.warn("KB online update: fetch from online server failed (url={}): {}", onlineUrl, e.getMessage());
-            throw new ValidationException("在线更新失败：无法连接 KB 在线更新服务器，请确认地址正确且服务可用，或改用离线导入");
+            throw new ValidationException(I18nMessage.zh("在线更新失败：无法连接 KB 在线更新服务器，请确认地址正确且服务可用，或改用离线导入",
+                "Online update failed: cannot connect to the KB online update server. Verify the address and service availability, or use offline import instead"));
         }
         return importWntBundle(pkg.getBundle(), AiKbVersion.SRC_ONLINE, operator);
     }

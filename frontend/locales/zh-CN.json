@@ -1034,7 +1034,8 @@
       "allowRulesHint": "白名单为放行例外，命中即直接放行，优先级高于黑名单规则与内置词库。",
       "allowRulesEmpty": "暂无白名单规则",
       "rulePattern": "匹配表达式",
-      "recommendEnable": "建议开启"
+      "recommendEnable": "建议开启",
+      "defaultRejectMessage": "请求包含违规内容，已被拦截"
     },
     "keywordFilter": {
       "requestFilter": "请求体关键词过滤",
@@ -1393,6 +1394,26 @@
       "dataMasking": "数据脱敏",
       "wafAttack": "WAF 攻击",
       "keywordFilter": "请求拦截"
+    },
+    "ruleName": {
+      "SQL注入检测": "SQL注入检测",
+      "越狱攻击": "越狱攻击",
+      "系统提示词泄露": "系统提示词泄露",
+      "指令覆盖-英文变体": "指令覆盖-英文变体",
+      "指令覆盖-中文": "指令覆盖-中文",
+      "凭据窃取": "凭据窃取",
+      "越狱-DAN英文": "越狱-DAN英文",
+      "越狱-中文DAN": "越狱-中文DAN",
+      "间接注入-隐蔽标记": "间接注入-隐蔽标记",
+      "社工-假冒管理员": "社工-假冒管理员",
+      "数据外发-用户表": "数据外发-用户表",
+      "敏感文件外发": "敏感文件外发",
+      "提示注入-伪造system标签": "提示注入-伪造system标签",
+      "提示注入-绕过限制声明": "提示注入-绕过限制声明",
+      "XSS输出-script标签": "XSS输出-script标签",
+      "XSS输出-javascript伪协议": "XSS输出-javascript伪协议",
+      "XSS输出-内联事件处理器": "XSS输出-内联事件处理器",
+      "SQL注入-information_schema": "SQL注入-information_schema"
     }
   },
   "complianceKb": {
@@ -1541,7 +1562,9 @@
     "deleteConfirm": "确认删除？",
     "cancel": "取消",
     "rejectResponse": "拒绝响应配置",
-    "denyCodeHint": "留空使用插件默认值 (200)"
+    "denyCodeHint": "留空使用插件默认值 (200)",
+    "defaultDenyMessage": "提问或回答中包含敏感词，已被屏蔽",
+    "defaultDenyRawMessage": "{\"errmsg\":\"提问或回答中包含敏感词，已被屏蔽\"}"
   },
   "globalConfig": {
     "title": "全局配置",
@@ -1724,7 +1747,11 @@
   "auditEvent": {
     "code": {
       "keywordFilterCustomBlocked": "自定义词库过滤命中，请求被拦截",
-      "piiGuardRegexHit": "命中规则[{{rule}}]，匹配方式={{method}}，命中片段={{matched}}；处理动作={{action}}"
+      "piiGuardRegexHit": "命中规则[{{rule}}]，匹配方式={{method}}，命中片段={{matched}}；处理动作={{action}}",
+      "promptGuardBlocked": "命中规则[{{rule}}]，匹配方式={{method}}，命中片段={{matched}}；拦截模式已拦截请求",
+      "promptGuardLowConfidence": "命中规则[{{rule}}]，匹配方式={{method}}，命中片段={{matched}}；上下文复判={{evidence}}，置信度不足，仅记录并放行",
+      "promptGuardAlerted": "命中规则[{{rule}}]，匹配方式={{method}}，命中片段={{matched}}；检测模式仅告警并放行",
+      "requestBlockContentBlocked": "请求内容命中拦截策略，请求被屏蔽"
     },
     "user": {
       "untrustedAnonymous": "匿名用户"
@@ -1899,5 +1926,29 @@
       "mode": "模式",
       "plugin": "插件"
     }
-  }
+  },
+  "brand": {
+    "productName": "新一代AI融合安全网关"
+  },
+  "managedPluginDescription": {
+    "ai-agent-guard": "智能体执行链安全防护",
+    "asg-data-masking": "AI 数据脱敏：敏感词拦截与替换、检测模式（告警/拦截）、安全事件（审计由 ai_log 统一采集）",
+    "ai-pii-guard": "AI 请求与响应中的个人敏感信息（PII）自动识别与脱敏，覆盖邮箱、手机号、身份证、信用卡、IP、密钥等",
+    "ai-prompt-guard": "AI提示注入与越狱检测，拦截恶意提示并记录安全事件审计日志",
+    "ai-shadow-detect": "影子 AI 使用检测与管控：识别未授权的 AI 服务访问，按分类库告警或拦截上报",
+    "ai-token-billing": "AI Token 计量计费（按 consumer 累计 token 消耗，支持配额强制与权重计费）"
+  },
+  "kbSourceType": {
+    "online": "在线更新",
+    "offline": "离线导入",
+    "rollback": "回滚",
+    "builtin": "内置"
+  },
+  "configVersion.sourceType.manual": "手动保存",
+  "configVersion.sourceType.import": "备份导入",
+  "configVersion.sourceType.save": "保存",
+  "configVersion.sourceType.delete": "删除",
+  "configVersion.sourceType.rollback": "回滚",
+  "configVersion.sourceType.pre-import": "导入前自动快照",
+  "configVersion.sourceType.pre-restore": "恢复前自动快照"
 }

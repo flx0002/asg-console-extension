@@ -30,7 +30,7 @@ const formatTime = (v: any): string => {
 };
 
 const ConfigSnapshots: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const {
     data: snapshots,
@@ -100,7 +100,10 @@ const ConfigSnapshots: React.FC = () => {
     { title: t('configVersion.source'),
       dataIndex: 'source',
       key: 'source',
-      render: (v: string) => <Tag color={SOURCE_COLORS[v] || 'default'}>{v}</Tag> },
+      render: (v: string) => {
+        const key = v ? `configVersion.sourceType.${v}` : '';
+        return <Tag color={SOURCE_COLORS[v] || 'default'}>{(key && i18n.exists(key) ? t(key) : v) || '-'}</Tag>;
+      } },
     { title: t('configVersion.operator'), dataIndex: 'operator', key: 'operator' },
     { title: t('configVersion.time'), dataIndex: 'createdAt', key: 'createdAt', render: formatTime },
     {

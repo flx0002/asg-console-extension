@@ -89,7 +89,8 @@ export const importComplianceKbOffline = (payload: { bundle: string }): Promise<
 
 /** 在线拉取最新词库并应用 */
 export const updateComplianceKbOnline = (): Promise<ComplianceKbVersion> =>
-  request.post<any, any>('/v1/compliance-kb/online-update', {}).then((r) => unwrap<ComplianceKbVersion>(r));
+  request.post<any, any>('/v1/compliance-kb/online-update', {}, { headers: { 'Accept-Language': i18n.language } })
+    .then((r) => unwrap<ComplianceKbVersion>(r));
 
 /** 回滚到指定版本 */
 export const rollbackComplianceKb = (versionNo: number): Promise<ComplianceKbVersion> =>

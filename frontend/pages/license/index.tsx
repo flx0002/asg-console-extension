@@ -27,7 +27,7 @@ const LICENSE_COLORS: Record<string, string> = {
 };
 
 const LicensePage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const { data: license, loading, refresh: refreshLicense } =
     useRequest(() => getKbLicense(), { onError: () => {} });
@@ -94,7 +94,10 @@ const LicensePage: React.FC = () => {
   const fnColumns = [
     {
       title: t('license.featureName'), dataIndex: 'name', key: 'name',
-      render: (v: string) => v || '-',
+      render: (v: string, row: KbLicenseFunction) => {
+        const key = row.id ? `license.feature.${row.id}` : '';
+        return (key && i18n.exists(key) ? t(key) : v) || '-';
+      },
     },
     {
       title: t('license.featureIssuedAt'), dataIndex: 'issuedAt', key: 'issuedAt', width: 200,

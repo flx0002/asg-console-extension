@@ -529,6 +529,46 @@ open(p, 'w', encoding='utf-8').write(out)
 print('  OK hidden submenu: menu.aiDashboard')
 PYEOF_HIDE_AI_DASH
 echo
+echo "=== 2g. 自研插件描述 i18n（语言包 + 前端展示层注入，幂等）==="
+python3 - "$SRC/pages/plugin/utils.tsx" "$SRC/pages/plugin/components/PluginList/index.tsx" <<'PYEOF_MANAGED_PLUGIN_DESC'
+import sys
+utils_path, list_path = sys.argv[1], sys.argv[2]
+MARK = '/* ASG_MANAGED_PLUGIN_DESC'
+helper = """
+/* ASG_MANAGED_PLUGIN_DESC - 自研插件描述按浏览器语言从扩展语言包取；无对应键回退 CR 注解原文。 */
+export function getManagedPluginDescription(
+  pluginName: string,
+  fallback: string,
+  t: (key: string) => string,
+  i18nInstance: { exists: (key: string) => boolean },
+): string {
+  if (!pluginName) return fallback;
+  const key = `managedPluginDescription.${pluginName}`;
+  return i18nInstance.exists(key) ? t(key) : fallback;
+}
+"""
+s = open(utils_path, encoding='utf-8').read()
+for mark in (MARK, '/* ASG_MANAGED_PLUGIN_DESC '):
+    if mark in s:
+        s = s[:s.index(MARK)].rstrip() + '\n'
+        break
+s = s.rstrip() + '\n' + helper
+open(utils_path, 'w', encoding='utf-8').write(s)
+assert s.count(MARK) == 1, 'utils marker'
+
+s = open(list_path, encoding='utf-8').read()
+old_imp = "import { getI18nValue, QueryType } from '../../utils';"
+new_imp = "import { getI18nValue, getManagedPluginDescription, QueryType } from '../../utils';"
+assert s.count(old_imp) == 1, 'list import'
+s = s.replace(old_imp, new_imp)
+old_desc = "{getI18nValue(item, 'description')}"
+new_desc = "{getManagedPluginDescription(item.name, getI18nValue(item, 'description') || '', t, i18n)}"
+assert s.count(old_desc) >= 1, 'list desc'
+s = s.replace(old_desc, new_desc)
+open(list_path, 'w', encoding='utf-8').write(s)
+print('  OK: managed plugin description i18n injected')
+PYEOF_MANAGED_PLUGIN_DESC
+
 echo "=== 3. services/index.ts 追加 export（幂等）==="
 python3 - "$SRC/services/index.ts" <<'PYEOF'
 import sys

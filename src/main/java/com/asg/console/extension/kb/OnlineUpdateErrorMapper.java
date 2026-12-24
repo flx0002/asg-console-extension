@@ -40,17 +40,29 @@ public final class OnlineUpdateErrorMapper {
     }
 
     public static String connectMessage(String label) {
-        return "在线更新失败：无法连接 " + label + " 在线更新服务器（地址不可达 / 连接被拒 / 超时），"
-            + "请检查服务器地址设置或改用离线导入";
+        String name = I18nMessage.label(label);
+        return I18nMessage.zh(
+            "在线更新失败：无法连接 " + label + " 在线更新服务器（地址不可达 / 连接被拒 / 超时），"
+                + "请检查服务器地址设置或改用离线导入",
+            "Online update failed: cannot connect to the " + name + " online update server "
+                + "(unreachable / connection refused / timeout). Check the server address or use offline import instead");
     }
 
     public static String httpMessage(String label, int status) {
-        return "在线更新失败：" + label + " 在线更新服务器返回错误（HTTP " + status + "），"
-            + "请确认服务端点已就绪或改用离线导入";
+        String name = I18nMessage.label(label);
+        return I18nMessage.zh(
+            "在线更新失败：" + label + " 在线更新服务器返回错误（HTTP " + status + "），"
+                + "请确认服务端点已就绪或改用离线导入",
+            "Online update failed: the " + name + " online update server returned HTTP " + status
+                + ". Verify that the endpoint is ready or use offline import instead");
     }
 
     public static String badResponseMessage(String label) {
-        return "在线更新失败：" + label + " 在线更新服务器响应为空或格式非法，"
-            + "请检查服务端返回内容或改用离线导入";
+        String name = I18nMessage.label(label);
+        return I18nMessage.zh(
+            "在线更新失败：" + label + " 在线更新服务器响应为空或格式非法，"
+                + "请检查服务端返回内容或改用离线导入",
+            "Online update failed: the " + name + " online update server returned an empty or malformed response. "
+                + "Check the server response or use offline import instead");
     }
 }

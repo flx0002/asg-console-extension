@@ -28,7 +28,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const AiKbPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   const { data: active, loading: activeLoading, refresh: refreshActive } =
@@ -121,7 +121,7 @@ const AiKbPage: React.FC = () => {
     },
     {
       title: t('aiKb.colSource'), dataIndex: 'source', key: 'source', width: 100,
-      render: (v: string) => <Tag color={STATUS_COLORS[v] || 'default'}>{v || '-'}</Tag>,
+      render: (v: string) => { const k = v ? `kbSourceType.${v}` : ''; return <Tag color={STATUS_COLORS[v] || 'default'}>{(k && i18n.exists(k) ? t(k) : v) || '-'}</Tag>; },
     },
     { title: t('aiKb.colOperator'), dataIndex: 'operator', key: 'operator', width: 110 },
     {
@@ -189,7 +189,7 @@ const AiKbPage: React.FC = () => {
             <Descriptions.Item label={t('aiKb.colCategories')}>{active.categoryCount ?? '-'}</Descriptions.Item>
             <Descriptions.Item label={t('aiKb.colDomains')}>{active.domainCount ?? '-'}</Descriptions.Item>
             <Descriptions.Item label={t('aiKb.colSource')}>
-              <Tag color={STATUS_COLORS[active.source || ''] || 'default'}>{active.source || '-'}</Tag>
+              <Tag color={STATUS_COLORS[active.source || ''] || 'default'}>{(() => { const k = active.source ? `kbSourceType.${active.source}` : ''; return (k && i18n.exists(k) ? t(k) : active.source) || '-'; })()}</Tag>
             </Descriptions.Item>
             <Descriptions.Item label={t('aiKb.colOperator')}>{active.operator || '-'}</Descriptions.Item>
             <Descriptions.Item label={t('aiKb.colCreatedAt')}>{formatDateTime(active.createdAt)}</Descriptions.Item>

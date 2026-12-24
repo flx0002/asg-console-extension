@@ -146,6 +146,17 @@ export const redactContent = (value: any): string => {
 };
 
 /**
+/** 产品内置默认拒绝规则名的展示翻译；用户自定义规则名原样返回。 */
+export const formatRuleName = (
+  value?: string,
+  t: (key: string, opts?: Record<string, any>) => string = i18n.t,
+): string => {
+  if (!value) return '-';
+  const key = `securityEvents.ruleName.${value}`;
+  return i18n.exists(key) ? t(key) : value;
+};
+
+/**
  * 详情面板：补齐「报了提示注入却看不到输入和判断原因」。
  * event = 事件级对象（hit_content / reason / rule_name ...）；
  * record = 记录级对象（request_body_content / events ...）。
@@ -158,19 +169,32 @@ export const renderEventDetail = (
 ): React.ReactNode => {
   const isZh = zh ?? (i18n.language || 'zh').startsWith('zh');
   const e = event || (Array.isArray(record?.events) ? record.events[0] : undefined) || {};
-  const reasonText = !isZh && e.reason_code === 'pii_guard.regex_hit'
-    ? t('auditEvent.code.piiGuardRegexHit', {
-        rule: e.rule_group, method: e.match_method, matched: e.matched_text, action: e.detect_mode,
+  const REASON_CODE_KEY: Record<string, string> = {
+    'pii_guard.regex_hit': 'auditEvent.code.piiGuardRegexHit',
+    'prompt_guard.blocked': 'auditEvent.code.promptGuardBlocked',
+    'prompt_guard.low_confidence': 'auditEvent.code.promptGuardLowConfidence',
+    'prompt_guard.alerted': 'auditEvent.code.promptGuardAlerted',
+  };
+  const DETAIL_CODE_KEY: Record<string, string> = {
+    'keyword_filter.custom_blocked': 'auditEvent.code.keywordFilterCustomBlocked',
+    'request_block.content_blocked': 'auditEvent.code.requestBlockContentBlocked',
+  };
+  const reasonKey = e.reason_code ? REASON_CODE_KEY[e.reason_code] : '';
+  const reasonText = !isZh && reasonKey
+    ? t(reasonKey, {
+        rule: e.rule_group, method: e.match_method, matched: e.matched_text,
+        action: e.detect_mode, evidence: e.evidence,
       })
     : (e.reason || '-');
-  const detailText = !isZh && e.detail_code === 'keyword_filter.custom_blocked'
-    ? t('auditEvent.code.keywordFilterCustomBlocked')
+  const detailKey = e.detail_code ? DETAIL_CODE_KEY[e.detail_code] : '';
+  const detailText = !isZh && detailKey
+    ? t(detailKey)
     : (e.detail || '-');
   const d = normalizeDisposition(record);
   const items: Array<[string, string, React.ReactNode]> = [
     ['auditEvent.detail.hitContent', t('auditEvent.detail.hitContent'), redactContent(e.hit_content || record?.request_body_content) || '-'],
     ['auditEvent.detail.reason', t('auditEvent.detail.reason'), reasonText],
-    ['auditEvent.detail.rule', t('auditEvent.detail.rule'), e.rule_name || e.rule || e.rule_id || '-'],
+    ['auditEvent.detail.rule', t('auditEvent.detail.rule'), formatRuleName(e.rule_name || e.rule || e.rule_id || '-', t)],
     ['auditEvent.detail.ruleGroup', t('auditEvent.detail.ruleGroup'), e.rule_group || '-'],
     ['auditEvent.detail.matchMethod', t('auditEvent.detail.matchMethod'), e.match_method || '-'],
     ['auditEvent.detail.matchedText', t('auditEvent.detail.matchedText'), e.matched_text || '-'],

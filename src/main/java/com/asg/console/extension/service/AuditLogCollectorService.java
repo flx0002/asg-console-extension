@@ -378,6 +378,7 @@ public class AuditLogCollectorService {
         event.put("source", "request-block");
         event.put("score", 90);
         event.put("detail", "请求内容命中拦截策略，请求被屏蔽");
+        event.put("detail_code", "request_block.content_blocked");
         event.put("direction", "request");
         event.put("rule_name", "keyword-filter");
         event.put("rule_group", "request-block");

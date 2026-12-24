@@ -36,7 +36,8 @@ export const importKbOffline = (payload: KbImportPayload): Promise<KbMeta> =>
 
 // 在线拉取最新库并应用
 export const updateKbOnline = (): Promise<KbMeta> =>
-  request.post<any, any>('/v1/ai-kb/online-update', {}).then((r) => unwrap<KbMeta>(r));
+  request.post<any, any>('/v1/ai-kb/online-update', {}, { headers: { 'Accept-Language': i18n.language } })
+    .then((r) => unwrap<KbMeta>(r));
 
 // 回滚到指定版本（既有已验签版本间切换，不受授权门控）
 export const rollbackKb = (versionNo: number): Promise<KbMeta> =>

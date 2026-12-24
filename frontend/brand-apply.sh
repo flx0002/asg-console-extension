@@ -30,6 +30,38 @@ else
 fi
 
 echo
+echo "=== 2.5 品牌产品名 i18n 化（中英语言包）==="
+python3 - "$CON" <<'PYEOF_BRAND_I18N'
+import sys, os
+con = sys.argv[1]
+subs = [
+    ("frontend/src/pages/login/index.tsx", [
+        ("<div className={styles['login-title']}>新一代AI融合安全网关</div>",
+         "<div className={styles['login-title']}>{t('brand.productName')}</div>"),
+        ('<img alt="新一代AI融合安全网关" src="/loginLogo.png" />',
+         "<img alt={t('brand.productName')} src=\"/loginLogo.png\" />"),
+    ]),
+    ("frontend/src/pages/layout.tsx", [
+        ('logo={<img src="/titleLogo.png" alt="新一代AI融合安全网关" />}',
+         "logo={<img src=\"/titleLogo.png\" alt={t('brand.productName')} />}"),
+        ('title="新一代AI融合安全网关"', "title={t('brand.productName')}"),
+    ]),
+]
+for rel, pairs in subs:
+    p = os.path.join(con, rel)
+    s = open(p, encoding='utf-8').read()
+    changed = False
+    for old, new in pairs:
+        if old in s:
+            assert s.count(old) == 1, rel + ': ' + old
+            s = s.replace(old, new)
+            changed = True
+    assert "新一代AI融合安全网关" not in s, rel + ': residual hardcoded product name'
+    open(p, 'w', encoding='utf-8').write(s)
+    print('  ✓', rel, 'productName i18n' if changed else 'already i18n')
+PYEOF_BRAND_I18N
+
+echo
 echo "=== 3. 品牌 locales 值替换（15 key/语言）==="
 node - frontend/src/locales/zh-CN/translation.json "$EXT_DIR/brand/locales/zh-CN.json" <<'PYEOF'
 const fs = require('fs');

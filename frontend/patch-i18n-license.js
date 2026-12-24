@@ -67,6 +67,7 @@ const I18N = {
       noFeatures: '暂无功能位',
       feature: {
         ai_kb_update: 'AI分类知识库更新',
+        content_compliance_kb: '内容合规词库更新',
       },
     },
     unauthorizedHint: '当前无有效授权，无法更新知识库。请先在「授权管理」中导入有效授权文件后再更新，或回滚到历史版本。',
@@ -132,6 +133,7 @@ const I18N = {
       noFeatures: 'No feature entitlements',
       feature: {
         ai_kb_update: 'AI Classification KB Update',
+        content_compliance_kb: 'Content Compliance Lexicon Update',
       },
     },
     unauthorizedHint: 'No valid license. Knowledge base update is disabled. Import a valid license file under "License Management" first, or roll back to a previous version.',

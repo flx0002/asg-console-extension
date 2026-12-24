@@ -58,8 +58,8 @@ const defaultForm: FormState = {
   denyJsonpath: '',
   denyWords: '',
   denyCode: undefined,
-  denyMessage: '提问或回答中包含敏感词，已被屏蔽',
-  denyRawMessage: '{"errmsg":"提问或回答中包含敏感词，已被屏蔽"}',
+  denyMessage: '',
+  denyRawMessage: '',
   denyContentType: 'application/json',
   rules: [],
   toolCheck: false,
@@ -77,7 +77,7 @@ const defaultForm: FormState = {
 const num = (v: any, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
-const parseConfig = (cfg: any): FormState => {
+const parseConfig = (cfg: any, defaults: Pick<FormState, 'denyMessage' | 'denyRawMessage'>): FormState => {
   const c = cfg && typeof cfg === 'object' ? cfg : {};
   const enhance = c.asg_enhance && typeof c.asg_enhance === 'object' ? c.asg_enhance : {};
   const tools = c.tool_arguments && typeof c.tool_arguments === 'object' ? c.tool_arguments : {};
@@ -99,8 +99,8 @@ const parseConfig = (cfg: any): FormState => {
     denyJsonpath: Array.isArray(c.deny_jsonpath) ? c.deny_jsonpath.join(', ') : '',
     denyWords: rawWords.join('\n'),
     denyCode: typeof c.deny_code === 'number' && Number.isFinite(c.deny_code) ? c.deny_code : undefined,
-    denyMessage: c.deny_message ?? defaultForm.denyMessage,
-    denyRawMessage: c.deny_raw_message ?? defaultForm.denyRawMessage,
+    denyMessage: c.deny_message ?? defaults.denyMessage,
+    denyRawMessage: c.deny_raw_message ?? defaults.denyRawMessage,
     denyContentType: c.deny_content_type ?? defaultForm.denyContentType,
     rules: rawRules,
     toolCheck: Boolean(tools.check),
@@ -251,12 +251,16 @@ const validateForm = (form: FormState, tr: (key: string) => string): string | nu
 const DataMaskingPage: React.FC = () => {
   const { t } = useTranslation();
   const tr = (key: string) => t(`aiDataMasking.${key}`);
+  const denyDefaults = {
+    denyMessage: t('aiDataMasking.defaultDenyMessage'),
+    denyRawMessage: t('aiDataMasking.defaultDenyRawMessage'),
+  };
   // Route-level instances (two-layer model, same as the other AI security pages)
   const scope = useRouteScope(PLUGIN_NAME);
 
   const [enabled, setEnabled] = useState(false);
-  const [form, setForm] = useState<FormState>({ ...defaultForm });
-  const [initialForm, setInitialForm] = useState<FormState>({ ...defaultForm });
+  const [form, setForm] = useState<FormState>({ ...defaultForm, ...denyDefaults });
+  const [initialForm, setInitialForm] = useState<FormState>({ ...defaultForm, ...denyDefaults });
   const [originalCfg, setOriginalCfg] = useState<any>({});
   const [pluginData, setPluginData] = useState<any>(null);
 
@@ -290,7 +294,7 @@ const DataMaskingPage: React.FC = () => {
         if (res?.rawConfigurations) {
           try { cfg = yaml.load(res.rawConfigurations) || {}; } catch { cfg = {}; }
         }
-        const parsed = parseConfig(cfg);
+        const parsed = parseConfig(cfg, denyDefaults);
         setOriginalCfg(cfg);
         setForm(parsed);
         setInitialForm({ ...parsed });

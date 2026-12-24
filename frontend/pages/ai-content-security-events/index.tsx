@@ -19,7 +19,7 @@ import {
 import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import { getAuditSessions, getAuditLogs } from '@/services/audit-chain-service';
-import { formatEventTime, normalizeDisposition } from '@/components/audit-event-format';
+import { formatEventTime, formatRuleName, normalizeDisposition } from '@/components/audit-event-format';
 
 const { RangePicker } = DatePicker;
 
@@ -76,7 +76,8 @@ interface EventRow {
 }
 
 const AiContentSecurityEventsPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const zh = (i18n.language || 'zh').startsWith('zh');
 
   // 筛选态
   const [pluginFilter, setPluginFilter] = useState<string>('all');
@@ -253,15 +254,19 @@ const AiContentSecurityEventsPage: React.FC = () => {
       key: 'rule',
       width: 200,
       ellipsis: true,
+      render: (v: string) => formatRuleName(v, t),
     },
     {
       title: t('aiContentSec.events.col.snippet'),
       dataIndex: 'snippet',
       key: 'snippet',
       ellipsis: true,
-      render: (v: string) => (
-        <Tooltip title={v}><span>{v || '-'}</span></Tooltip>
-      ),
+      render: (v: string, r: EventRow) => {
+        const text = !zh && r.detail?.detail_code === 'request_block.content_blocked'
+          ? t('auditEvent.code.requestBlockContentBlocked')
+          : v;
+        return (<Tooltip title={text}><span>{text || '-'}</span></Tooltip>);
+      },
     },
     {
       title: t('aiContentSec.events.col.sourceIp'),
