@@ -195,9 +195,9 @@ const BehaviorSessionGraphPage: React.FC = () => {
               const risk = model.risk_score ?? 0;
               const step = model.step_index || '-';
               return `<div style="padding:6px;font-size:12px;">
-                <div>步骤: ${step}</div>
-                <div>工具: ${tool}</div>
-                <div>风险分: ${risk}</div>
+                <div>${t('behaviorAnalysis.sessionGraph.step', { step })}</div>
+                <div>${t('behaviorAnalysis.sessionGraph.tool', { tool })}</div>
+                <div>${t('behaviorAnalysis.sessionGraph.risk', { risk })}</div>
               </div>`;
             },
           } as any,
@@ -268,7 +268,7 @@ const BehaviorSessionGraphPage: React.FC = () => {
         const groupNodes = groupMapRef.current.get(model.id) || [];
         setSelectedNode({
           id: model.id,
-          step_index: `${groupNodes.length} 个节点`,
+          step_index: t('behaviorAnalysis.sessionGraph.groupNodeItems', { count: groupNodes.length }),
           tool_name: model.tool_name,
           step_type: 'group',
           risk_score: model.risk_score,

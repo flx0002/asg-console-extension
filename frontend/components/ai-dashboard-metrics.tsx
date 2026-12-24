@@ -6,6 +6,7 @@
  * mode='full'：在通用全部事项之上，追加 Token 与模型用量（原 AI 面板）
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, Col, Row, Statistic, Table, Tag, Alert, Spin, Empty, Segmented, Select, Tooltip } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { Line, Column } from '@ant-design/charts';
@@ -22,13 +23,6 @@ const RANGE_SECONDS: Record<RangeKey, number> = {
 
 type RefreshMode = 'auto' | 'off' | '30' | '60' | '300';
 
-const REFRESH_OPTIONS: { label: string; value: RefreshMode }[] = [
-  { label: '自动', value: 'auto' },
-  { label: '关闭', value: 'off' },
-  { label: '30 秒', value: '30' },
-  { label: '1 分钟', value: '60' },
-  { label: '5 分钟', value: '300' },
-];
 
 // 图表统一配色
 const SERIES_COLORS = ['#1668dc', '#52c41a', '#fa8c16', '#722ed1', '#13c2c2', '#eb2f96', '#faad14'];
@@ -44,10 +38,16 @@ const displayContainerName = (name: string): string =>
 // 后续环境启用 WAF 后，把此处改为 true 即可原样恢复，无需改动其它代码。
 const SHOW_WAF = false;
 
-const fmtNum = (v: number): string => {
+const fmtNum = (v: number, zh: boolean): string => {
   if (!isFinite(v)) return '-';
-  if (Math.abs(v) >= 100000000) return `${(v / 100000000).toFixed(2)}亿`;
-  if (Math.abs(v) >= 10000) return `${(v / 10000).toFixed(2)}万`;
+  if (zh) {
+    if (Math.abs(v) >= 100000000) return `${(v / 100000000).toFixed(2)}亿`;
+    if (Math.abs(v) >= 10000) return `${(v / 10000).toFixed(2)}万`;
+  } else {
+    if (Math.abs(v) >= 1000000000) return `${(v / 1000000000).toFixed(2)}B`;
+    if (Math.abs(v) >= 1000000) return `${(v / 1000000).toFixed(2)}M`;
+    if (Math.abs(v) >= 1000) return `${(v / 1000).toFixed(2)}K`;
+  }
   if (Math.abs(v) >= 100) return v.toFixed(0);
   if (Math.abs(v) >= 1) return v.toFixed(2);
   return v.toFixed(3);
@@ -86,6 +86,8 @@ interface StatCardProps {
 
 /** 单值统计卡：自取数，一个指标失败不影响整页；刷新由父组件统一调度 */
 const StatCard: React.FC<StatCardProps> = ({ title, expr, suffix, tip, refreshKey = 0 }) => {
+  const { t, i18n } = useTranslation();
+  const zh = (i18n.language || 'zh').startsWith('zh');
   const [value, setValue] = useState<number | null>(null);
   const [error, setError] = useState<string>('');
   const [noData, setNoData] = useState<boolean>(false);
@@ -106,7 +108,7 @@ const StatCard: React.FC<StatCardProps> = ({ title, expr, suffix, tip, refreshKe
         setError('');
       })
       .catch((e) => {
-        if (!cancelled) setError(e.message || '查询失败');
+        if (!cancelled) setError(e.message || t('aiDashboard.queryFailed'));
       });
     return () => {
       cancelled = true;
@@ -114,13 +116,13 @@ const StatCard: React.FC<StatCardProps> = ({ title, expr, suffix, tip, refreshKe
     };
   }, [expr, refreshKey]);
   const body = error ? (
-    <Tooltip title={error}><span style={{ color: '#ff4d4f' }}>查询失败</span></Tooltip>
+    <Tooltip title={error}><span style={{ color: '#ff4d4f' }}>{t('aiDashboard.queryFailed')}</span></Tooltip>
   ) : noData ? (
-    <Tooltip title="暂无数据：可能无流量、指标无样本或采集不可用"><span style={{ color: '#999' }}>-</span></Tooltip>
+    <Tooltip title={t('aiDashboard.noDataHint')}><span style={{ color: '#999' }}>-</span></Tooltip>
   ) : value === null ? (
     <Spin size="small" />
   ) : (
-    <Statistic value={fmtNum(value)} suffix={suffix} />
+    <Statistic value={fmtNum(value, zh)} suffix={suffix} />
   );
   return (
     <Card size="small" title={tip ? <Tooltip title={tip}>{title}</Tooltip> : title}>
@@ -147,8 +149,11 @@ const TrendChart: React.FC<TrendChartProps> = ({
   refreshKey,
   suffix,
   chartType = 'line',
-  emptyDesc = '暂无数据：可能无流量、指标无样本或采集不可用',
+  emptyDesc,
 }) => {
+  const { t, i18n } = useTranslation();
+  const zh = (i18n.language || 'zh').startsWith('zh');
+  const desc = emptyDesc || t('aiDashboard.noDataHint');
   const [series, setSeries] = useState<{ label: string; points: { time: number; value: number }[] }[]>([]);
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
@@ -183,7 +188,7 @@ const TrendChart: React.FC<TrendChartProps> = ({
         setSeries(merged);
         setError('');
       })
-      .catch((e) => !cancelled && setError(e.message || '查询失败'))
+      .catch((e) => !cancelled && setError(e.message || t('aiDashboard.queryFailed')))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -210,11 +215,11 @@ const TrendChart: React.FC<TrendChartProps> = ({
     autoFit: true,
     height: 240,
     legend: { position: 'top' as const },
-    yAxis: { label: { formatter: (v: string) => fmtNum(Number(v)) } },
+    yAxis: { label: { formatter: (v: string) => fmtNum(Number(v), zh) } },
     tooltip: {
       customContent: (_title: string, items: any[]) =>
         items
-          .map((it) => `<div>${it.name || it.data?.series}: <b>${fmtNum(Number(it.value))}${suffix || ''}</b></div>`)
+          .map((it) => `<div>${it.name || it.data?.series}: <b>${fmtNum(Number(it.value), zh)}${suffix || ''}</b></div>`)
           .join(''),
     },
   };
@@ -224,12 +229,12 @@ const TrendChart: React.FC<TrendChartProps> = ({
       size="small"
       title={title}
       loading={loading}
-      extra={<span style={{ fontSize: 12, color: '#999' }}>{data.length ? `${data.length} 点` : '暂无数据'}</span>}
+      extra={<span style={{ fontSize: 12, color: '#999' }}>{data.length ? t('aiDashboard.points', { count: data.length }) : t('aiDashboard.noData')}</span>}
     >
       {error ? (
-        <Alert type="error" showIcon message="查询失败" description={error} />
+        <Alert type="error" showIcon message={t('aiDashboard.queryFailed')} description={error} />
       ) : data.length === 0 ? (
-        <Empty description={emptyDesc} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        <Empty description={desc} image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : chartType === 'column' ? (
         <Column {...config} />
       ) : (
@@ -249,7 +254,9 @@ interface TableCardProps {
 }
 
 /** 排行表：按向量值降序取前 10 */
-const TableCard: React.FC<TableCardProps> = ({ title, expr, nameLabel, valueLabel, refreshKey, suffix }) => {
+const TableCard: React.FC<TableCardProps> = ({ title, expr, nameLabel, valueLabel, suffix, refreshKey = 0 }) => {
+  const { t, i18n } = useTranslation();
+  const zh = (i18n.language || 'zh').startsWith('zh');
   const [rows, setRows] = useState<{ key: string; name: string; value: number }[]>([]);
   const [error, setError] = useState<string>('');
   useEffect(() => {
@@ -269,7 +276,7 @@ const TableCard: React.FC<TableCardProps> = ({ title, expr, nameLabel, valueLabe
         setRows(mapped);
         setError('');
       })
-      .catch((e) => !cancelled && setError(e.message || '查询失败'));
+      .catch((e) => !cancelled && setError(e.message || t('aiDashboard.queryFailed')));
     return () => {
       cancelled = true;
       controller.abort();
@@ -281,7 +288,7 @@ const TableCard: React.FC<TableCardProps> = ({ title, expr, nameLabel, valueLabe
       title: valueLabel,
       dataIndex: 'value',
       key: 'value',
-      render: (v: number) => <Tag color="blue">{fmtNum(v)}{suffix || ''}</Tag>,
+      render: (v: number) => <Tag color="blue">{fmtNum(v, zh)}{suffix || ''}</Tag>,
     },
   ];
   return (
@@ -294,7 +301,7 @@ const TableCard: React.FC<TableCardProps> = ({ title, expr, nameLabel, valueLabe
           columns={columns}
           size="small"
           pagination={false}
-          locale={{ emptyText: '暂无数据' }}
+          locale={{ emptyText: t('aiDashboard.noData') }}
         />
       )}
     </Card>
@@ -321,6 +328,14 @@ interface TrendDef {
 export type DashboardMode = 'overview' | 'full';
 
 const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
+  const { t } = useTranslation();
+  const refreshOptions = useMemo(() => [
+    { label: t('aiDashboard.refresh.auto'), value: 'auto' },
+    { label: t('aiDashboard.refresh.off'), value: 'off' },
+    { label: t('aiDashboard.refresh.30s'), value: '30' },
+    { label: t('aiDashboard.refresh.1m'), value: '60' },
+    { label: t('aiDashboard.refresh.5m'), value: '300' },
+  ], [t]);
   const [range, setRange] = useState<RangeKey>('1h');
   const [refreshMode, setRefreshMode] = useState<RefreshMode>('auto');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -354,75 +369,75 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
 
   // ---------- 总体概览 ----------
   const generalStats: StatCardProps[] = [
-    { title: '下游请求速率', expr: 'round(sum(irate(envoy_http_downstream_rq_total[5m])),0.001)', suffix: ' req/s', tip: '最近 5 分钟每秒请求数' },
-    { title: '下游请求成功率', expr: 'sum(irate(envoy_http_downstream_rq{response_code_class!="5xx"}[5m])) / sum(irate(envoy_http_downstream_rq[5m])) * 100', suffix: '%', tip: '非 5xx 响应占比' },
-    { title: 'TCP 接收字节速率', expr: 'sum(irate(envoy_http_downstream_cx_rx_bytes_total[1m]))', suffix: ' B/s' },
-    { title: '上游请求速率', expr: 'round(sum(irate(envoy_cluster_upstream_rq_total[5m])),0.001)', suffix: ' req/s', tip: '最近 5 分钟每秒请求数' },
-    { title: '上游请求成功率', expr: 'sum(irate(envoy_cluster_upstream_rq{response_code_class!="5xx"}[5m])) / sum(irate(envoy_cluster_upstream_rq[5m])) * 100', suffix: '%', tip: '非 5xx 响应占比' },
-    { title: 'TCP 发送字节速率', expr: 'sum(irate(envoy_http_downstream_cx_tx_bytes_total[1m]))', suffix: ' B/s' },
+    { title: t('aiDashboard.stat.downstreamRate'), expr: 'round(sum(irate(envoy_http_downstream_rq_total[5m])),0.001)', suffix: ' req/s', tip: t('aiDashboard.tip.perSecond5m') },
+    { title: t('aiDashboard.stat.downstreamSuccess'), expr: 'sum(irate(envoy_http_downstream_rq{response_code_class!="5xx"}[5m])) / sum(irate(envoy_http_downstream_rq[5m])) * 100', suffix: '%', tip: t('aiDashboard.tip.non5xx') },
+    { title: t('aiDashboard.stat.rxBytesRate'), expr: 'sum(irate(envoy_http_downstream_cx_rx_bytes_total[1m]))', suffix: ' B/s' },
+    { title: t('aiDashboard.stat.upstreamRate'), expr: 'round(sum(irate(envoy_cluster_upstream_rq_total[5m])),0.001)', suffix: ' req/s', tip: t('aiDashboard.tip.perSecond5m') },
+    { title: t('aiDashboard.stat.upstreamSuccess'), expr: 'sum(irate(envoy_cluster_upstream_rq{response_code_class!="5xx"}[5m])) / sum(irate(envoy_cluster_upstream_rq[5m])) * 100', suffix: '%', tip: t('aiDashboard.tip.non5xx') },
+    { title: t('aiDashboard.stat.txBytesRate'), expr: 'sum(irate(envoy_http_downstream_cx_tx_bytes_total[1m]))', suffix: ' B/s' },
   ];
 
   const generalTrends: TrendDef[] = [
-    { title: '下游请求时延（P50）', exprs: [{ label: '请求时延', expr: 'histogram_quantile(0.50, sum(irate(envoy_http_downstream_rq_time_bucket[1m])) by (le))' }], suffix: ' ms' },
-    { title: '上游请求时延（P50）', exprs: [{ label: '请求时延', expr: 'histogram_quantile(0.50, sum(irate(envoy_cluster_upstream_rq_time_bucket[1m])) by (le))' }], suffix: ' ms' },
+    { title: t('aiDashboard.trend.downstreamLatency'), exprs: [{ label: t('aiDashboard.label.requestLatency'), expr: 'histogram_quantile(0.50, sum(irate(envoy_http_downstream_rq_time_bucket[1m])) by (le))' }], suffix: ' ms' },
+    { title: t('aiDashboard.trend.upstreamLatency'), exprs: [{ label: t('aiDashboard.label.requestLatency'), expr: 'histogram_quantile(0.50, sum(irate(envoy_cluster_upstream_rq_time_bucket[1m])) by (le))' }], suffix: ' ms' },
   ];
 
   // ---------- 负载 ----------
   const workloadTrends: TrendDef[] = [
-    { title: 'CPU 使用率', exprs: [{ label: 'CPU', expr: '100 * sum(irate(container_cpu_usage_seconds_total{container="higress-gateway"}[1m])) by (pod)' }], suffix: '%' },
-    { title: '内存使用量', exprs: [{ label: '内存', expr: 'max(container_memory_working_set_bytes{container="higress-gateway"}) by (pod)' }], suffix: ' B' },
+    { title: t('aiDashboard.trend.cpuUsage'), exprs: [{ label: 'CPU', expr: '100 * sum(irate(container_cpu_usage_seconds_total{container="higress-gateway"}[1m])) by (pod)' }], suffix: '%' },
+    { title: t('aiDashboard.trend.memoryUsage'), exprs: [{ label: t('aiDashboard.label.memory'), expr: 'max(container_memory_working_set_bytes{container="higress-gateway"}) by (pod)' }], suffix: ' B' },
   ];
 
   // ---------- 请求速率 ----------
   const requestTrends: TrendDef[] = [
-    { title: '下游 QPS（按响应类别）', exprs: [{ label: 'QPS', expr: 'sum(irate(envoy_http_downstream_rq[1m])) by (response_code_class)' }], suffix: ' req/s' },
-    { title: '上游 QPS（按响应类别）', exprs: [{ label: 'QPS', expr: 'sum(irate(envoy_cluster_upstream_rq{cluster_name=~"outbound.*"}[1m])) by (response_code_class)' }], suffix: ' req/s' },
+    { title: t('aiDashboard.trend.downstreamQps'), exprs: [{ label: 'QPS', expr: 'sum(irate(envoy_http_downstream_rq[1m])) by (response_code_class)' }], suffix: ' req/s' },
+    { title: t('aiDashboard.trend.upstreamQps'), exprs: [{ label: 'QPS', expr: 'sum(irate(envoy_cluster_upstream_rq{cluster_name=~"outbound.*"}[1m])) by (response_code_class)' }], suffix: ' req/s' },
   ];
 
   // ---------- WAF ----------
-  const wafEmpty = '当前环境未启用 WAF，暂无数据';
+  const wafEmpty = t('aiDashboard.wafEmpty');
   const wafTrends: TrendDef[] = [
-    { title: 'WAF 处理量', exprs: [{ label: '处理量', expr: 'sum(irate(waf_filter_tx_total[1m]))' }], emptyDesc: wafEmpty, span: 8 },
-    { title: 'WAF 按阶段拒绝', exprs: [{ label: '拒绝数', expr: 'sum(irate(waf_filter_tx_interruptions[1m])) by (phase)' }], emptyDesc: wafEmpty, span: 8 },
-    { title: 'WAF 按规则拒绝', exprs: [{ label: '拒绝数', expr: 'sum(irate(waf_filter_tx_interruptions[1m])) by (ruleid)' }], emptyDesc: wafEmpty, span: 8 },
+    { title: t('aiDashboard.trend.wafVolume'), exprs: [{ label: t('aiDashboard.label.processed'), expr: 'sum(irate(waf_filter_tx_total[1m]))' }], emptyDesc: wafEmpty, span: 8 },
+    { title: t('aiDashboard.trend.wafByPhase'), exprs: [{ label: t('aiDashboard.label.rejections'), expr: 'sum(irate(waf_filter_tx_interruptions[1m])) by (phase)' }], emptyDesc: wafEmpty, span: 8 },
+    { title: t('aiDashboard.trend.wafByRule'), exprs: [{ label: t('aiDashboard.label.rejections'), expr: 'sum(irate(waf_filter_tx_interruptions[1m])) by (ruleid)' }], emptyDesc: wafEmpty, span: 8 },
   ];
 
   // ---------- XDS ----------
   const xdsTrends: TrendDef[] = [
-    { title: '配置下发建连速率', exprs: [{ label: '建连速率', expr: 'sum(irate(envoy_cluster_upstream_cx_total{cluster_name="xds-grpc"}[1m]))' }], span: 8 },
-    { title: 'XDS 活跃连接数', exprs: [{ label: '连接数', expr: 'sum(envoy_cluster_upstream_cx_active{cluster_name="xds-grpc"})' }], span: 8 },
-    { title: 'XDS 请求字节速率', exprs: [{ label: '字节速率', expr: 'max(rate(envoy_cluster_upstream_cx_rx_bytes_total{cluster_name="xds-grpc"}[1m]))' }], suffix: ' B/s', span: 8 },
+    { title: t('aiDashboard.trend.xdsConnectRate'), exprs: [{ label: t('aiDashboard.label.connectRate'), expr: 'sum(irate(envoy_cluster_upstream_cx_total{cluster_name="xds-grpc"}[1m]))' }], span: 8 },
+    { title: t('aiDashboard.trend.xdsActive'), exprs: [{ label: t('aiDashboard.label.connections'), expr: 'sum(envoy_cluster_upstream_cx_active{cluster_name="xds-grpc"})' }], span: 8 },
+    { title: t('aiDashboard.trend.xdsBytesRate'), exprs: [{ label: t('aiDashboard.label.bytesRate'), expr: 'max(rate(envoy_cluster_upstream_cx_rx_bytes_total{cluster_name="xds-grpc"}[1m]))' }], suffix: ' B/s', span: 8 },
   ];
 
   // ---------- 服务排行 ----------
   const topTables = [
-    { title: 'QPS 前 10', expr: `topk(10, sum(irate(envoy_cluster_upstream_rq_total{${CLUSTER_EXCLUDE}}[5m])) by (cluster_name))`, nameLabel: '服务', valueLabel: 'QPS', suffix: ' req/s' },
-    { title: '失败请求前 10', expr: `topk(10, sum(irate(envoy_cluster_upstream_rq{response_code_class=~"(4|5)xx",${CLUSTER_EXCLUDE}}[5m])) by (cluster_name))`, nameLabel: '服务', valueLabel: '请求速率', suffix: ' req/s' },
-    { title: '活跃连接前 10', expr: `topk(10, sum(envoy_cluster_upstream_cx_active{${CLUSTER_EXCLUDE}}) by (cluster_name))`, nameLabel: '服务', valueLabel: '连接数' },
-    { title: '响应时延前 10（最慢）', expr: `topk(10, sum(irate(envoy_cluster_upstream_rq_time_sum{${CLUSTER_EXCLUDE}}[5m])) by (cluster_name) / sum(irate(envoy_cluster_upstream_rq_time_count{${CLUSTER_EXCLUDE}}[5m])) by (cluster_name))`, nameLabel: '服务', valueLabel: '时延', suffix: ' ms' },
+    { title: t('aiDashboard.top.qps'), expr: `topk(10, sum(irate(envoy_cluster_upstream_rq_total{${CLUSTER_EXCLUDE}}[5m])) by (cluster_name))`, nameLabel: t('aiDashboard.label.service'), valueLabel: 'QPS', suffix: ' req/s' },
+    { title: t('aiDashboard.top.failed'), expr: `topk(10, sum(irate(envoy_cluster_upstream_rq{response_code_class=~"(4|5)xx",${CLUSTER_EXCLUDE}}[5m])) by (cluster_name))`, nameLabel: t('aiDashboard.label.service'), valueLabel: t('aiDashboard.label.requestRate'), suffix: ' req/s' },
+    { title: t('aiDashboard.top.active'), expr: `topk(10, sum(envoy_cluster_upstream_cx_active{${CLUSTER_EXCLUDE}}) by (cluster_name))`, nameLabel: t('aiDashboard.label.service'), valueLabel: t('aiDashboard.label.connections') },
+    { title: t('aiDashboard.top.slowest'), expr: `topk(10, sum(irate(envoy_cluster_upstream_rq_time_sum{${CLUSTER_EXCLUDE}}[5m])) by (cluster_name) / sum(irate(envoy_cluster_upstream_rq_time_count{${CLUSTER_EXCLUDE}}[5m])) by (cluster_name))`, nameLabel: t('aiDashboard.label.service'), valueLabel: t('aiDashboard.label.latency'), suffix: ' ms' },
   ];
 
   // ---------- Token 与模型用量（仅完整页） ----------
   const tokenStats: StatCardProps[] = [
-    { title: '输入 Token 速率', expr: 'sum(irate(route_upstream_model_consumer_metric_input_token{}[2m]))', suffix: ' tok/s' },
-    { title: '输出 Token 速率', expr: 'sum(irate(route_upstream_model_consumer_metric_output_token{}[2m]))', suffix: ' tok/s' },
+    { title: t('aiDashboard.stat.inputTokenRate'), expr: 'sum(irate(route_upstream_model_consumer_metric_input_token{}[2m]))', suffix: ' tok/s' },
+    { title: t('aiDashboard.stat.outputTokenRate'), expr: 'sum(irate(route_upstream_model_consumer_metric_output_token{}[2m]))', suffix: ' tok/s' },
   ];
 
   const tokenTrends: TrendDef[] = [
-    { title: 'Token 速率趋势', exprs: [
-      { label: '输入 Token', expr: 'sum(irate(route_upstream_model_consumer_metric_input_token{}[2m]))' },
-      { label: '输出 Token', expr: 'sum(irate(route_upstream_model_consumer_metric_output_token{}[2m]))' },
+    { title: t('aiDashboard.trend.tokenRate'), exprs: [
+      { label: t('aiDashboard.label.inputToken'), expr: 'sum(irate(route_upstream_model_consumer_metric_input_token{}[2m]))' },
+      { label: t('aiDashboard.label.outputToken'), expr: 'sum(irate(route_upstream_model_consumer_metric_output_token{}[2m]))' },
     ], suffix: ' tok/s' },
-    { title: '各模型输入 Token 速率', exprs: [{ label: '输入 Token', expr: 'sum(irate(route_upstream_model_consumer_metric_input_token{}[2m])) by (ai_model)' }], suffix: ' tok/s' },
-    { title: '各模型输出 Token 速率', exprs: [{ label: '输出 Token', expr: 'sum(irate(route_upstream_model_consumer_metric_output_token{}[2m])) by (ai_model)' }], suffix: ' tok/s' },
-    { title: '各模型首 Token 时延', exprs: [{ label: '首 Token 时延', expr: 'sum(irate(route_upstream_model_consumer_metric_llm_first_token_duration[2m])) by (ai_model) / sum(irate(route_upstream_model_consumer_metric_llm_stream_duration_count[2m])) by (ai_model)' }], suffix: ' ms' },
-    { title: '各模型请求处理时长', exprs: [{ label: '处理时长', expr: 'sum(irate(route_upstream_model_consumer_metric_llm_service_duration[2m])) by (ai_model) / sum(irate(route_upstream_model_consumer_metric_llm_duration_count[2m])) by (ai_model)' }], suffix: ' ms' },
+    { title: t('aiDashboard.trend.modelInputTokenRate'), exprs: [{ label: t('aiDashboard.label.inputToken'), expr: 'sum(irate(route_upstream_model_consumer_metric_input_token{}[2m])) by (ai_model)' }], suffix: ' tok/s' },
+    { title: t('aiDashboard.trend.modelOutputTokenRate'), exprs: [{ label: t('aiDashboard.label.outputToken'), expr: 'sum(irate(route_upstream_model_consumer_metric_output_token{}[2m])) by (ai_model)' }], suffix: ' tok/s' },
+    { title: t('aiDashboard.trend.modelFirstTokenLatency'), exprs: [{ label: t('aiDashboard.label.firstTokenLatency'), expr: 'sum(irate(route_upstream_model_consumer_metric_llm_first_token_duration[2m])) by (ai_model) / sum(irate(route_upstream_model_consumer_metric_llm_stream_duration_count[2m])) by (ai_model)' }], suffix: ' ms' },
+    { title: t('aiDashboard.trend.modelServiceDuration'), exprs: [{ label: t('aiDashboard.label.processingDuration'), expr: 'sum(irate(route_upstream_model_consumer_metric_llm_service_duration[2m])) by (ai_model) / sum(irate(route_upstream_model_consumer_metric_llm_duration_count[2m])) by (ai_model)' }], suffix: ' ms' },
   ];
 
   const tokenTables = [
-    { title: '供应商用量（Token）', expr: 'sum by(ai_cluster) (increase(route_upstream_model_consumer_metric_input_token{}[1h]))', nameLabel: '供应商集群', valueLabel: 'Token 数' },
-    { title: '模型用量（Token）', expr: 'sum by(ai_model) (increase(route_upstream_model_consumer_metric_input_token{}[1h]))', nameLabel: '模型', valueLabel: 'Token 数' },
-    { title: '消费者用量（Token）', expr: 'sum by(ai_consumer) (increase(route_upstream_model_consumer_metric_input_token{}[1h]))', nameLabel: '消费者', valueLabel: 'Token 数' },
+    { title: t('aiDashboard.top.providerUsage'), expr: 'sum by(ai_cluster) (increase(route_upstream_model_consumer_metric_input_token{}[1h]))', nameLabel: t('aiDashboard.label.providerCluster'), valueLabel: t('aiDashboard.label.tokenCount') },
+    { title: t('aiDashboard.top.modelUsage'), expr: 'sum by(ai_model) (increase(route_upstream_model_consumer_metric_input_token{}[1h]))', nameLabel: t('aiDashboard.label.model'), valueLabel: t('aiDashboard.label.tokenCount') },
+    { title: t('aiDashboard.top.consumerUsage'), expr: 'sum by(ai_consumer) (increase(route_upstream_model_consumer_metric_input_token{}[1h]))', nameLabel: t('aiDashboard.label.consumer'), valueLabel: t('aiDashboard.label.tokenCount') },
   ];
 
   // ---------- 通用渲染器 ----------
@@ -458,9 +473,9 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
     <div style={{ padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <div>
-          <h2 style={{ margin: 0 }}>{full ? 'AI 监控面板' : '网关监控面板'}</h2>
+          <h2 style={{ margin: 0 }}>{full ? t('aiDashboard.title.ai') : t('aiDashboard.title.gateway')}</h2>
           <span style={{ color: '#999', fontSize: 12 }}>
-            {full ? '通用网关指标 + Token 与模型用量' : '请求、负载、请求速率、WAF、配置下发与服务排行'} · 数据源 Prometheus（留存 24 小时）· 最近刷新 {lastUpdated ? fmtClock(lastUpdated) : '-'}
+            {full ? t('aiDashboard.subtitle.ai') : t('aiDashboard.subtitle.gateway')} · {t('aiDashboard.retentionHint')} {lastUpdated ? fmtClock(lastUpdated) : '-'}
           </span>
         </div>
         <div>
@@ -468,21 +483,21 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
             value={range}
             onChange={(v) => setRange(v as RangeKey)}
             options={[
-              { label: '近 1 小时', value: '1h' },
-              { label: '近 6 小时', value: '6h' },
-              { label: '近 24 小时', value: '24h' },
+              { label: t('aiDashboard.range.1h'), value: '1h' },
+              { label: t('aiDashboard.range.6h'), value: '6h' },
+              { label: t('aiDashboard.range.24h'), value: '24h' },
             ]}
           />
-          <Tooltip title="自动刷新间隔（自动：1 小时范围每 1 分钟，6 小时范围每 5 分钟，24 小时范围每 10 分钟）">
+          <Tooltip title={t('aiDashboard.refreshTip')}>
             <Select
               value={refreshMode}
               onChange={setRefreshMode}
-              options={REFRESH_OPTIONS}
+              options={refreshOptions}
               size="small"
               style={{ marginLeft: 12, width: 88 }}
             />
           </Tooltip>
-          <Tooltip title="立即刷新">
+          <Tooltip title={t('aiDashboard.refreshNow')}>
             <ReloadOutlined
               style={{ marginLeft: 12, cursor: 'pointer', fontSize: 16 }}
               onClick={refreshNow}
@@ -491,34 +506,34 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
         </div>
       </div>
 
-      <SectionTitle title="总体概览" subtitle="上下游请求速率、成功率、时延与字节收发速率" />
+      <SectionTitle title={t('aiDashboard.section.overview')} subtitle={t('aiDashboard.section.overviewSub')} />
       {renderStats(generalStats, 4)}
       <div style={{ marginTop: 16 }}>{renderTrends(generalTrends)}</div>
 
-      <SectionTitle title="负载" subtitle="网关容器的 CPU 与内存" />
+      <SectionTitle title={t('aiDashboard.section.load')} subtitle={t('aiDashboard.section.loadSub')} />
       {renderTrends(workloadTrends)}
 
-      <SectionTitle title="请求速率" subtitle="按响应类别区分的上下游 QPS" />
+      <SectionTitle title={t('aiDashboard.section.requestRate')} subtitle={t('aiDashboard.section.requestRateSub')} />
       {renderTrends(requestTrends)}
 
       {/* WAF 暂隐藏：本版本环境未启用、无数据；文件顶部 SHOW_WAF 改为 true 即可恢复整节 */}
       {SHOW_WAF && (
         <>
-          <SectionTitle title="WAF 防护" subtitle="Web 应用防火墙拦截情况" />
+          <SectionTitle title={t('aiDashboard.section.waf')} subtitle={t('aiDashboard.section.wafSub')} />
           <Alert
             type="info"
             showIcon
-            message="当前环境未启用 WAF，本组指标暂无数据；启用后会自动显示。"
+            message={t('aiDashboard.wafDisabledAlert')}
             style={{ marginBottom: 16 }}
           />
           {renderTrends(wafTrends)}
         </>
       )}
 
-      <SectionTitle title="配置下发（XDS）" subtitle="网关与配置中心的连接与流量" />
+      <SectionTitle title={t('aiDashboard.section.xds')} subtitle={t('aiDashboard.section.xdsSub')} />
       {renderTrends(xdsTrends)}
 
-      <SectionTitle title="服务排行" subtitle="按 QPS、失败请求、活跃连接、响应时延排序前 10" />
+      <SectionTitle title={t('aiDashboard.section.top')} subtitle={t('aiDashboard.section.topSub')} />
       <Row gutter={[16, 16]}>
         {topTables.map((t) => (
           <Col key={t.title} xs={24} lg={12}>
@@ -536,11 +551,11 @@ const AiMetricsDashboard: React.FC<{ mode: DashboardMode }> = ({ mode }) => {
 
       {full && (
         <>
-          <SectionTitle title="Token 速率" subtitle="模型输入输出 Token 消耗速率" />
+          <SectionTitle title={t('aiDashboard.section.tokenRate')} subtitle={t('aiDashboard.section.tokenRateSub')} />
           {renderStats(tokenStats, 12)}
           <div style={{ marginTop: 16 }}>{renderTrends(tokenTrends)}</div>
 
-          <SectionTitle title="用量排行" subtitle="按供应商集群、模型、消费者统计 Token 用量（近 1 小时）" />
+          <SectionTitle title={t('aiDashboard.section.usageTop')} subtitle={t('aiDashboard.section.usageTopSub')} />
           <Row gutter={[16, 16]}>
             {tokenTables.map((t) => (
               <Col key={t.title} xs={24} lg={8}>

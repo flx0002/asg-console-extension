@@ -103,7 +103,7 @@ const GlobalConfigPage: React.FC = () => {
       const nextRaw = yaml.dump(cfg);
       const params = { ...pluginData, rawConfigurations: nextRaw };
       delete params.configurations;
-      await auditPut(params, '保存全局配置-可信代理网段');
+      await auditPut(params, t('auditAction.saveGlobalConfigTrustedProxies'));
       setRawConfig(nextRaw);
       setInitialProxies(trustedProxies);
       message.success(t('globalConfig.saveSuccess'));

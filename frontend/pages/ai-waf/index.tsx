@@ -179,7 +179,7 @@ const AiWafPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}WAF防护`);
+      await auditPut(params, t('auditAction.toggleWaf', { state: checked ? t('auditAction.on') : t('auditAction.off') }));
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -213,7 +213,7 @@ const AiWafPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存WAF防护配置');
+      await auditPut(params, t('auditAction.saveWaf'));
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];
@@ -350,7 +350,7 @@ const AiWafPage: React.FC = () => {
 
       {/* 预置规则集已下线：LLM 场景规则迁至提示注入防护，传统 Web 攻击用下方自定义规则 */}
       <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
-        {t('aiContentSec.waf.presetRulesRetired', 'AI 预置规则集已下线：提示注入类规则已迁移至「提示注入防护」；传统 Web 攻击请使用下方自定义规则（OWASP CRS 在 AI 场景会误拦截且占用大量内存，不建议启用）。')}
+        {t('aiContentSec.waf.presetRulesRetired')}
       </Typography.Paragraph>
 
       {/* Zone 3.2: Custom WAF Rules */}

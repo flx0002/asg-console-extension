@@ -414,7 +414,7 @@ const AuditLogsPage: React.FC = () => {
       render: (_: any, r: AuditLogEntry) => {
         const d = normalizeDisposition(r);
         const label = d === 'blocked' ? t('auditChain.blocked')
-          : d === 'passed' ? t('auditChain.passed') : t('auditChain.alerted', '仅告警');
+          : d === 'passed' ? t('auditChain.passed') : t('auditChain.alerted');
         return <Tag color={d === 'blocked' ? 'red' : d === 'passed' ? 'green' : 'orange'}>{label}</Tag>;
       },
     },

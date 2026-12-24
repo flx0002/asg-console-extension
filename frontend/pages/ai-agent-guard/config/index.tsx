@@ -109,7 +109,7 @@ const ConfigPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}AI智能体防护配置`);
+      await auditPut(params, t('auditAction.toggleAgentGuardConfig', { state: checked ? t('auditAction.on') : t('auditAction.off') }));
       setEnabled(checked);
       message.success(t('agentGuard.saveSuccess'));
     } catch {
@@ -161,7 +161,7 @@ const ConfigPage: React.FC = () => {
       const rawConfig = yaml.dump(configObj);
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存AI智能体防护配置');
+      await auditPut(params, t('auditAction.saveAgentGuardConfig'));
       setInitialForm({ ...form });
       message.success(t('agentGuard.saveSuccess'));
     } catch {

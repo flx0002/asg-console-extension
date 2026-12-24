@@ -9,6 +9,7 @@ import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'ice';
 import { getBehaviorStats, getBehaviorTimeline } from '@/services';
+import { formatUserName } from '@/components/audit-event-format';
 
 const RISK_TYPE_KEYS: Record<string, string> = {
   identity_mismatch: 'behaviorAnalysis.alert.typeIdentityMismatch',
@@ -412,7 +413,7 @@ const BehaviorDashboardPage: React.FC = () => {
       dataIndex: 'userId',
       key: 'userId',
       ellipsis: true,
-      render: (v: string, r: any) => r.userName || v || '-',
+      render: (v: string, r: any) => formatUserName(r.userName || v || '-', t),
     },
     {
       title: t('behaviorAnalysis.profile.avgRiskScore'),

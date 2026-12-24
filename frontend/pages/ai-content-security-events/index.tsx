@@ -38,26 +38,26 @@ const EVENT_TYPE_META: Record<string, { plugin: string; color: string }> = {
   shadow_ai: { plugin: 'ai-agent-guard', color: 'purple' },
 };
 
-const PLUGIN_FILTERS = [
-  { value: 'all', label: '全部插件' },
-  { value: 'ai-prompt-guard', label: '提示注入防护 / 合规防护' },
-  { value: 'request-block', label: '关键词过滤' },
+const pluginFilters = (t: (key: string) => string) => [
+  { value: 'all', label: t('aiContentSec.events.filter.allPlugins') },
+  { value: 'ai-prompt-guard', label: t('aiContentSec.events.filter.promptGuard') },
+  { value: 'request-block', label: t('aiContentSec.events.filter.keyword') },
   { value: 'waf', label: 'AI WAF' },
-  { value: 'ai-pii-guard', label: 'PII 防护' },
-  { value: 'ai-agent-guard', label: '影子 AI' },
+  { value: 'ai-pii-guard', label: t('aiContentSec.events.filter.pii') },
+  { value: 'ai-agent-guard', label: t('aiContentSec.events.filter.shadowAi') },
 ];
 
-const DIRECTION_FILTERS = [
-  { value: 'all', label: '全部方向' },
-  { value: 'request', label: '请求方向 (inbound)' },
-  { value: 'response', label: '响应方向 (outbound)' },
+const directionFilters = (t: (key: string) => string) => [
+  { value: 'all', label: t('aiContentSec.events.filter.allDirection') },
+  { value: 'request', label: t('aiContentSec.events.filter.request') },
+  { value: 'response', label: t('aiContentSec.events.filter.response') },
 ];
 
-const ACTION_FILTERS = [
-  { value: 'all', label: '全部处置' },
-  { value: 'blocked', label: '已拦截' },
-  { value: 'alerted', label: '仅告警' },
-  { value: 'passed', label: '放行' },
+const actionFilters = (t: (key: string) => string) => [
+  { value: 'all', label: t('aiContentSec.events.filter.allAction') },
+  { value: 'blocked', label: t('aiContentSec.events.filter.blocked') },
+  { value: 'alerted', label: t('aiContentSec.events.filter.alerted') },
+  { value: 'passed', label: t('aiContentSec.events.filter.passed') },
 ];
 
 interface EventRow {
@@ -142,7 +142,7 @@ const AiContentSecurityEventsPage: React.FC = () => {
     {
       manual: true,
       onSuccess: (list) => setRows(list || []),
-      onError: () => message.error(t('aiContentSec.loadFailed', '加载失败')),
+      onError: () => message.error(t('aiContentSec.loadFailed')),
     },
   );
 
@@ -192,7 +192,7 @@ const AiContentSecurityEventsPage: React.FC = () => {
 
   const handleExport = useCallback(() => {
     if (!filtered.length) {
-      message.warning(t('aiContentSec.noLogData', '当前筛选无数据'));
+      message.warning(t('aiContentSec.noLogData'));
       return;
     }
     const header = ['time', 'sessionId', 'plugin', 'eventType', 'direction', 'rule', 'action', 'sourceIp', 'snippet'];
@@ -209,12 +209,12 @@ const AiContentSecurityEventsPage: React.FC = () => {
     a.download = `asg-content-security-events-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    message.success(t('aiContentSec.exportSuccess', '已导出 CSV'));
+    message.success(t('aiContentSec.exportSuccess'));
   }, [filtered, t]);
 
   const columns = [
     {
-      title: t('aiContentSec.events.col.time', '时间'),
+      title: t('aiContentSec.events.col.time'),
       dataIndex: 'time',
       key: 'time',
       width: 180,
@@ -222,7 +222,7 @@ const AiContentSecurityEventsPage: React.FC = () => {
       sorter: (a: EventRow, b: EventRow) => a.tsMs - b.tsMs,
     },
     {
-      title: t('aiContentSec.events.col.plugin', '来源插件'),
+      title: t('aiContentSec.events.col.plugin'),
       dataIndex: 'plugin',
       key: 'plugin',
       width: 160,
@@ -232,30 +232,30 @@ const AiContentSecurityEventsPage: React.FC = () => {
       },
     },
     {
-      title: t('aiContentSec.events.col.eventType', '事件类型'),
+      title: t('aiContentSec.events.col.eventType'),
       dataIndex: 'eventType',
       key: 'eventType',
       width: 150,
       render: (v: string) => <Typography.Text code>{v}</Typography.Text>,
     },
     {
-      title: t('aiContentSec.events.col.direction', '检测方向'),
+      title: t('aiContentSec.events.col.direction'),
       dataIndex: 'direction',
       key: 'direction',
       width: 110,
       render: (v: string) => (v === 'request'
-        ? <Tag color="blue">请求</Tag>
-        : v === 'response' ? <Tag color="cyan">响应</Tag> : <Tag>-</Tag>),
+        ? <Tag color="blue">{t('aiContentSec.events.tag.request')}</Tag>
+        : v === 'response' ? <Tag color="cyan">{t('aiContentSec.events.tag.response')}</Tag> : <Tag>-</Tag>),
     },
     {
-      title: t('aiContentSec.events.col.rule', '命中规则'),
+      title: t('aiContentSec.events.col.rule'),
       dataIndex: 'rule',
       key: 'rule',
       width: 200,
       ellipsis: true,
     },
     {
-      title: t('aiContentSec.events.col.snippet', '内容摘要'),
+      title: t('aiContentSec.events.col.snippet'),
       dataIndex: 'snippet',
       key: 'snippet',
       ellipsis: true,
@@ -264,28 +264,28 @@ const AiContentSecurityEventsPage: React.FC = () => {
       ),
     },
     {
-      title: t('aiContentSec.events.col.sourceIp', '源 IP'),
+      title: t('aiContentSec.events.col.sourceIp'),
       dataIndex: 'sourceIp',
       key: 'sourceIp',
       width: 130,
     },
     {
-      title: t('aiContentSec.events.col.action', '处置结果'),
+      title: t('aiContentSec.events.col.action'),
       dataIndex: 'action',
       key: 'action',
       width: 110,
       filters: [
-        { text: '已拦截', value: 'blocked' },
-        { text: '仅告警', value: 'alerted' },
-        { text: '放行', value: 'passed' },
+        { text: t('aiContentSec.events.filter.blocked'), value: 'blocked' },
+        { text: t('aiContentSec.events.filter.alerted'), value: 'alerted' },
+        { text: t('aiContentSec.events.filter.passed'), value: 'passed' },
       ],
       onFilter: (value: any, r: EventRow) => r.action === value,
       render: (v: string) => (v === 'blocked'
-        ? <Tag color="red">拦截</Tag>
-        : v === 'alerted' ? <Tag color="orange">告警</Tag> : <Tag color="green">放行</Tag>),
+        ? <Tag color="red">{t('aiContentSec.events.tag.blocked')}</Tag>
+        : v === 'alerted' ? <Tag color="orange">{t('aiContentSec.events.tag.alerted')}</Tag> : <Tag color="green">{t('aiContentSec.events.tag.passed')}</Tag>),
     },
     {
-      title: t('aiContentSec.events.col.session', '会话 ID'),
+      title: t('aiContentSec.events.col.session'),
       dataIndex: 'sessionId',
       key: 'sessionId',
       width: 200,
@@ -298,40 +298,39 @@ const AiContentSecurityEventsPage: React.FC = () => {
     <div style={{ padding: '0 0 24px' }}>
       {/* Zone 1: KPI 总览 */}
       <Card
-        title={t('aiContentSec.events.title', 'AI 内容安全事件')}
+        title={t('aiContentSec.events.title')}
         style={{ marginBottom: 16 }}
         extra={(
           <Space>
             <Popconfirm
-              title={t('aiContentSec.events.refreshConfirm', '重新拉取最新事件？')}
+              title={t('aiContentSec.events.refreshConfirm')}
               onConfirm={loadEvents}
-              okText={t('aiContentSec.confirm', '确定')}
-              cancelText={t('aiContentSec.cancel', '取消')}
+              okText={t('aiContentSec.confirm')}
+              cancelText={t('aiContentSec.cancel')}
             >
               <Button icon={<ReloadOutlined />} loading={loading}>
-                {t('aiContentSec.events.refresh', '刷新')}
+                {t('aiContentSec.events.refresh')}
               </Button>
             </Popconfirm>
             <Button icon={<DownloadOutlined />} onClick={handleExport}>
-              {t('aiContentSec.events.export', '导出 CSV')}
+              {t('aiContentSec.events.export')}
             </Button>
             <Button type="link" onClick={() => window.location.assign('/config-versions')}>
-              {t('configVersion.entry', '配置版本')}
+              {t('configVersion.entry')}
             </Button>
           </Space>
         )}
       >
         <Row gutter={16}>
-          <Col span={4}><Card size="small"><Statistic title="事件总量" value={kpi.total} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title="已拦截" value={kpi.blocked} valueStyle={{ color: '#cf1322' }} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title="仅告警" value={kpi.alerted} valueStyle={{ color: '#fa8c16' }} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title="放行" value={kpi.passed} valueStyle={{ color: '#389e0d' }} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title="请求方向命中" value={kpi.inbound} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title="响应方向命中" value={kpi.outbound} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('aiContentSec.events.kpi.total')} value={kpi.total} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('aiContentSec.events.filter.blocked')} value={kpi.blocked} valueStyle={{ color: '#cf1322' }} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('aiContentSec.events.filter.alerted')} value={kpi.alerted} valueStyle={{ color: '#fa8c16' }} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('aiContentSec.events.filter.passed')} value={kpi.passed} valueStyle={{ color: '#389e0d' }} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('aiContentSec.events.kpi.inbound')} value={kpi.inbound} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('aiContentSec.events.kpi.outbound')} value={kpi.outbound} /></Card></Col>
         </Row>
         <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12, fontSize: 12 }}>
-          {t('aiContentSec.events.hint',
-            '本页为 AI 内容安全五个配置页的统一审计入口（三权分立：配置员与审计员权限分离），支持按插件 / 方向 / 处置 / 时间范围 / 关键字 多维筛选与排序。')}
+          {t('aiContentSec.events.hint')}
         </Typography.Text>
       </Card>
 
@@ -342,23 +341,23 @@ const AiContentSecurityEventsPage: React.FC = () => {
             value={pluginFilter}
             onChange={setPluginFilter}
             style={{ width: 240 }}
-            options={PLUGIN_FILTERS}
+            options={pluginFilters(t)}
           />
           <Select
             value={directionFilter}
             onChange={setDirectionFilter}
             style={{ width: 160 }}
-            options={DIRECTION_FILTERS}
+            options={directionFilters(t)}
           />
           <Select
             value={actionFilter}
             onChange={setActionFilter}
             style={{ width: 140 }}
-            options={ACTION_FILTERS}
+            options={actionFilters(t)}
           />
           <RangePicker showTime onChange={(v) => setRange(v as any)} />
           <Input
-            placeholder={t('aiContentSec.events.search', '按规则/会话/IP/内容搜索')}
+            placeholder={t('aiContentSec.events.search')}
             prefix={<SearchOutlined />}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -374,7 +373,7 @@ const AiContentSecurityEventsPage: React.FC = () => {
               setKeyword('');
             }}
           >
-            {t('aiContentSec.events.clearFilters', '清空筛选')}
+            {t('aiContentSec.events.clearFilters')}
           </Button>
         </Space>
       </Card>
@@ -394,12 +393,11 @@ const AiContentSecurityEventsPage: React.FC = () => {
             pageSizeOptions: ['20', '50', '100', '200'],
             showQuickJumper: true,
             showTotal: (total, range2) =>
-              `${t('aiContentSec.events.total', '共')} ${total} ${t('aiContentSec.events.records', '条')} · ${t(
+              `${t('aiContentSec.events.total')} ${total} ${t('aiContentSec.events.records')} · ${t(
                 'aiContentSec.events.current',
-                '当前第',
-              )} ${range2[0]}-${range2[1]} ${t('aiContentSec.events.range', '条')}`,
+              )} ${range2[0]}-${range2[1]} ${t('aiContentSec.events.range')}`,
           }}
-          locale={{ emptyText: t('aiContentSec.noLogData', '暂无数据') }}
+          locale={{ emptyText: t('aiContentSec.noLogData') }}
         />
       </Card>
     </div>

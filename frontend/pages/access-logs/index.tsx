@@ -47,11 +47,6 @@ const statusColor = (code: string): string => {
 
 const AccessLogsPage: React.FC = () => {
   const { t } = useTranslation();
-  const tr = (key: string, fallback: string) => {
-    const v = t(`accessLogs.${key}`);
-    return v && v !== `accessLogs.${key}` ? v : fallback;
-  };
-
   const [rangeKey, setRangeKey] = useState<RangeKey>('today');
   const [customRange, setCustomRange] = useState<[moment.Moment, moment.Moment] | null>(null);
   const [sourceIp, setSourceIp] = useState('');
@@ -92,7 +87,7 @@ const AccessLogsPage: React.FC = () => {
         setRecords(list);
         setPage(1);
       })
-      .catch(() => message.error(tr('loadFailed', '加载会话日志失败')))
+      .catch(() => message.error(t('accessLogs.loadFailed')))
       .finally(() => setLoading(false));
   }, [buildParams]);
 
@@ -112,51 +107,51 @@ const AccessLogsPage: React.FC = () => {
 
   const columns: any[] = [
     {
-      title: tr('time', '时间'), dataIndex: 'timestamp_ms', key: 'timestamp_ms', width: 180,
+      title: t('accessLogs.time'), dataIndex: 'timestamp_ms', key: 'timestamp_ms', width: 180,
       defaultSortOrder: 'descend', sorter: (a: any, b: any) => a.timestamp_ms - b.timestamp_ms,
       render: (v: number) => fmtTime(v),
     },
     {
-      title: tr('sourceIp', '来源 IP'), dataIndex: 'source_ip', key: 'source_ip', width: 140,
+      title: t('accessLogs.sourceIp'), dataIndex: 'source_ip', key: 'source_ip', width: 140,
       render: (v: string) => v ? <Text code>{v}</Text> : '-',
     },
     {
-      title: tr('method', '方法'), dataIndex: 'method', key: 'method', width: 80,
+      title: t('accessLogs.method'), dataIndex: 'method', key: 'method', width: 80,
       render: (v: string) => v ? <Tag>{v}</Tag> : '-',
     },
     {
-      title: tr('authority', '路由 / 主机'), dataIndex: 'authority', key: 'authority', width: 180,
+      title: t('accessLogs.authority'), dataIndex: 'authority', key: 'authority', width: 180,
       ellipsis: true, render: (v: string) => v || '-',
     },
     {
-      title: tr('path', '路径'), dataIndex: 'path', key: 'path', ellipsis: true,
+      title: t('accessLogs.path'), dataIndex: 'path', key: 'path', ellipsis: true,
       render: (v: string) => v || '-',
     },
     {
-      title: tr('status', '状态码'), dataIndex: 'response_code', key: 'response_code', width: 90,
+      title: t('accessLogs.status'), dataIndex: 'response_code', key: 'response_code', width: 90,
       render: (v: string) => v ? <Tag color={statusColor(v)}>{v}</Tag> : '-',
     },
     {
-      title: tr('duration', '耗时'), dataIndex: 'duration_ms', key: 'duration_ms', width: 100,
+      title: t('accessLogs.duration'), dataIndex: 'duration_ms', key: 'duration_ms', width: 100,
       render: (v: number) => (v || v === 0) ? `${v} ms` : '-',
     },
     {
-      title: tr('requestId', '请求 ID'), dataIndex: 'request_id', key: 'request_id', width: 180, ellipsis: true,
+      title: t('accessLogs.requestId'), dataIndex: 'request_id', key: 'request_id', width: 180, ellipsis: true,
       render: (v: string) => v ? <Tooltip title={v}><Text copyable style={{ fontSize: 12 }}>{v}</Text></Tooltip> : '-',
     },
     {
-      title: tr('action', '操作'), key: 'action', width: 80,
-      render: (_: any, rec: any) => <Button type="link" size="small" onClick={() => setDetail(rec)}>{tr('detail', '详情')}</Button>,
+      title: t('accessLogs.action'), key: 'action', width: 80,
+      render: (_: any, rec: any) => <Button type="link" size="small" onClick={() => setDetail(rec)}>{t('accessLogs.detail')}</Button>,
     },
   ];
 
   return (
     <div style={{ padding: 16 }}>
       <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
-        <Col span={6}><Card size="small"><Statistic title={tr('total', '总请求数')} value={records.length} /></Card></Col>
-        <Col span={6}><Card size="small"><Statistic title={tr('ok2xx', '成功 (2xx)')} value={statusCounts.ok} valueStyle={{ color: '#3f8600' }} /></Card></Col>
-        <Col span={6}><Card size="small"><Statistic title={tr('client4xx', '客户端错误 (4xx)')} value={statusCounts.clientErr} valueStyle={{ color: '#cf1322' }} /></Card></Col>
-        <Col span={6}><Card size="small"><Statistic title={tr('server5xx', '服务端错误 (5xx)')} value={statusCounts.serverErr} valueStyle={{ color: '#a8071a' }} /></Card></Col>
+        <Col span={6}><Card size="small"><Statistic title={t('accessLogs.total')} value={records.length} /></Card></Col>
+        <Col span={6}><Card size="small"><Statistic title={t('accessLogs.ok2xx')} value={statusCounts.ok} valueStyle={{ color: '#3f8600' }} /></Card></Col>
+        <Col span={6}><Card size="small"><Statistic title={t('accessLogs.client4xx')} value={statusCounts.clientErr} valueStyle={{ color: '#cf1322' }} /></Card></Col>
+        <Col span={6}><Card size="small"><Statistic title={t('accessLogs.server5xx')} value={statusCounts.serverErr} valueStyle={{ color: '#a8071a' }} /></Card></Col>
       </Row>
 
       <Card size="small" style={{ marginBottom: 12 }}>
@@ -166,10 +161,10 @@ const AccessLogsPage: React.FC = () => {
             onChange={(v) => { setRangeKey(v); }}
             style={{ width: 120 }}
             options={[
-              { value: 'today', label: tr('today', '今天') },
-              { value: 'week', label: tr('week', '近7天') },
-              { value: 'month', label: tr('month', '近30天') },
-              { value: 'custom', label: tr('custom', '自定义') },
+              { value: 'today', label: t('accessLogs.today') },
+              { value: 'week', label: t('accessLogs.week') },
+              { value: 'month', label: t('accessLogs.month') },
+              { value: 'custom', label: t('accessLogs.custom') },
             ]}
           />
           {rangeKey === 'custom' && (
@@ -180,18 +175,18 @@ const AccessLogsPage: React.FC = () => {
               format="YYYY-MM-DD HH:mm:ss"
             />
           )}
-          <Input allowClear prefix={<SearchOutlined />} placeholder={tr('sourceIpPh', '来源 IP')} style={{ width: 150 }} value={sourceIp} onChange={(e) => setSourceIp(e.target.value)} />
-          <Input allowClear placeholder={tr('authorityPh', '路由 / 主机')} style={{ width: 170 }} value={authority} onChange={(e) => setAuthority(e.target.value)} />
-          <Select allowClear placeholder={tr('method', '方法')} style={{ width: 90 }} value={method} onChange={setMethod}
+          <Input allowClear prefix={<SearchOutlined />} placeholder={t('accessLogs.sourceIpPh')} style={{ width: 150 }} value={sourceIp} onChange={(e) => setSourceIp(e.target.value)} />
+          <Input allowClear placeholder={t('accessLogs.authorityPh')} style={{ width: 170 }} value={authority} onChange={(e) => setAuthority(e.target.value)} />
+          <Select allowClear placeholder={t('accessLogs.method')} style={{ width: 90 }} value={method} onChange={setMethod}
             options={['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].map((m) => ({ value: m, label: m }))} />
-          <Input allowClear placeholder={tr('pathPh', '路径')} style={{ width: 170 }} value={path} onChange={(e) => setPath(e.target.value)} />
-          <Select allowClear placeholder={tr('status', '状态码')} style={{ width: 110 }} value={responseCode} onChange={setResponseCode}
+          <Input allowClear placeholder={t('accessLogs.pathPh')} style={{ width: 170 }} value={path} onChange={(e) => setPath(e.target.value)} />
+          <Select allowClear placeholder={t('accessLogs.status')} style={{ width: 110 }} value={responseCode} onChange={setResponseCode}
             options={['200', '201', '204', '301', '302', '400', '401', '403', '404', '429', '500', '502', '503'].map((c) => ({ value: c, label: c }))} />
-          <Input allowClear placeholder={tr('keywordPh', '全文关键字')} style={{ width: 170 }} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-          <Button type="primary" icon={<SearchOutlined />} onClick={load}>{tr('search', '查询')}</Button>
-          <Button icon={<ReloadOutlined />} onClick={load}>{tr('refresh', '刷新')}</Button>
-          <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'csv')}>{tr('exportCsv', '导出 CSV')}</Button>
-          <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'json')}>{tr('exportJson', '导出 JSON')}</Button>
+          <Input allowClear placeholder={t('accessLogs.keywordPh')} style={{ width: 170 }} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+          <Button type="primary" icon={<SearchOutlined />} onClick={load}>{t('accessLogs.search')}</Button>
+          <Button icon={<ReloadOutlined />} onClick={load}>{t('accessLogs.refresh')}</Button>
+          <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'csv')}>{t('accessLogs.exportCsv')}</Button>
+          <Button icon={<DownloadOutlined />} onClick={() => exportAccessLogs(buildParams(), 'json')}>{t('accessLogs.exportJson')}</Button>
         </Space>
       </Card>
 
@@ -201,35 +196,35 @@ const AccessLogsPage: React.FC = () => {
         dataSource={records}
         loading={loading}
         size="middle"
-        pagination={{ current: page, pageSize, onChange: (p, ps) => { setPage(p); setPageSize(ps); }, showSizeChanger: true, showTotal: (tot) => `${tr('totalPrefix', '共')} ${tot} ${tr('records', '条')}` }}
+        pagination={{ current: page, pageSize, onChange: (p, ps) => { setPage(p); setPageSize(ps); }, showSizeChanger: true, showTotal: (tot) => `${t('accessLogs.totalPrefix')} ${tot} ${t('accessLogs.records')}` }}
         scroll={{ x: 1300 }}
       />
 
       <Drawer
-        title={tr('detailTitle', '会话日志详情')}
+        title={t('accessLogs.detailTitle')}
         width={640}
         open={!!detail}
         onClose={() => setDetail(null)}
       >
         {detail && (
           <Descriptions bordered column={1} size="small">
-            <Descriptions.Item label={tr('time', '时间')}>{fmtTime(detail.timestamp_ms)}</Descriptions.Item>
-            <Descriptions.Item label={tr('requestId', '请求 ID')}>{detail.request_id || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('sourceIp', '来源 IP')}>{detail.downstream_remote_address || detail.source_ip || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('authority', '路由 / 主机')}>{detail.authority || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('method', '方法')}>{detail.method || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('path', '路径')}>{detail.path || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('protocol', '协议')}>{detail.protocol || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('status', '状态码')}>
+            <Descriptions.Item label={t('accessLogs.time')}>{fmtTime(detail.timestamp_ms)}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.requestId')}>{detail.request_id || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.sourceIp')}>{detail.downstream_remote_address || detail.source_ip || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.authority')}>{detail.authority || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.method')}>{detail.method || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.path')}>{detail.path || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.protocol')}>{detail.protocol || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.status')}>
               {detail.response_code ? <Tag color={statusColor(detail.response_code)}>{detail.response_code}</Tag> : '-'}
               {detail.response_code_details ? <Text type="secondary" style={{ marginLeft: 8 }}>{detail.response_code_details}</Text> : null}
             </Descriptions.Item>
-            <Descriptions.Item label={tr('duration', '耗时')}>{detail.duration_ms ?? '-'} ms</Descriptions.Item>
-            <Descriptions.Item label={tr('upstreamCluster', '上游集群')}>{detail.upstream_cluster || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('upstreamHost', '上游主机')}>{detail.upstream_host || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('routeName', '路由名称')}>{detail.route_name || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('xForwardedFor', '转发来源 (X-Forwarded-For)')}>{detail.x_forwarded_for || '-'}</Descriptions.Item>
-            <Descriptions.Item label={tr('userAgent', '用户代理 (User-Agent)')}>{detail.user_agent || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.duration')}>{detail.duration_ms ?? '-'} ms</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.upstreamCluster')}>{detail.upstream_cluster || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.upstreamHost')}>{detail.upstream_host || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.routeName')}>{detail.route_name || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.xForwardedFor')}>{detail.x_forwarded_for || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('accessLogs.userAgent')}>{detail.user_agent || '-'}</Descriptions.Item>
           </Descriptions>
         )}
       </Drawer>

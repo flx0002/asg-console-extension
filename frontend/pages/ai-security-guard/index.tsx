@@ -114,7 +114,7 @@ const AiSecurityGuardPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}合规防护`);
+      await auditPut(params, t('auditAction.toggleComplianceGuard', { state: checked ? t('auditAction.on') : t('auditAction.off') }));
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -156,7 +156,7 @@ const AiSecurityGuardPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存合规防护配置');
+      await auditPut(params, t('auditAction.saveComplianceGuard'));
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

@@ -1217,7 +1217,7 @@ const AiShadowEventsPage: React.FC = () => {
           size="small"
           loading={eventsLoading && !eventPage}
           expandable={{
-            expandedRowRender: (record) => renderEventDetail(t, record.detail),
+            expandedRowRender: (record) => renderEventDetail(record.detail?.record || record, record.detail),
             rowExpandable: (record) => !!record.detail,
           }}
           pagination={{

@@ -7,13 +7,26 @@
 import React from 'react';
 import { Descriptions, Tag } from 'antd';
 import moment from 'moment';
+import i18n from '@/i18n';
 
 export type Disposition = 'blocked' | 'alerted' | 'masked' | 'passed';
 
 const LOCAL_TIME_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
+/** 未信任身份机器码的展示层翻译：兼容 4 号仓新机器码与历史中文原文。 */
+export const formatUserName = (
+  value?: string,
+  t: (key: string, opts?: Record<string, any>) => string = i18n.t,
+): string => {
+  if (!value || value === '-') return '-';
+  if (value === 'untrusted_anonymous' || value === '匿名用户') {
+    return t('auditEvent.user.untrustedAnonymous');
+  }
+  return value;
+};
+
 /** 时间唯一入口：排序/筛选/activeToday 用数值 tsMs，展示用 time。 */
-export const formatEventTime = (r: any): { tsMs: number; time: string } => {
+export const formatEventTime = (r: any, zh = true): { tsMs: number; time: string } => {
   const n = Number(r?.timestamp_ms);
   let tsMs = Number.isFinite(n) && n > 0 ? n : 0;
   if (!tsMs) {
@@ -33,7 +46,7 @@ export const formatEventTime = (r: any): { tsMs: number; time: string } => {
   return {
     tsMs,
     time: tsMs
-      ? new Date(tsMs).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' })
+      ? new Date(tsMs).toLocaleString(zh ? 'zh-CN' : 'en-US', { hour12: !zh, timeZone: 'Asia/Shanghai' })
       : '-',
   };
 };
@@ -137,24 +150,38 @@ export const redactContent = (value: any): string => {
  * event = 事件级对象（hit_content / reason / rule_name ...）；
  * record = 记录级对象（request_body_content / events ...）。
  */
-export const renderEventDetail = (record: any, event?: any, zh = true): React.ReactNode => {
+export const renderEventDetail = (
+  record: any,
+  event?: any,
+  zh?: boolean,
+  t: (key: string, opts?: Record<string, any>) => string = i18n.t,
+): React.ReactNode => {
+  const isZh = zh ?? (i18n.language || 'zh').startsWith('zh');
   const e = event || (Array.isArray(record?.events) ? record.events[0] : undefined) || {};
+  const reasonText = !isZh && e.reason_code === 'pii_guard.regex_hit'
+    ? t('auditEvent.code.piiGuardRegexHit', {
+        rule: e.rule_group, method: e.match_method, matched: e.matched_text, action: e.detect_mode,
+      })
+    : (e.reason || '-');
+  const detailText = !isZh && e.detail_code === 'keyword_filter.custom_blocked'
+    ? t('auditEvent.code.keywordFilterCustomBlocked')
+    : (e.detail || '-');
   const d = normalizeDisposition(record);
-  const items: Array<[string, React.ReactNode]> = [
-    ['命中内容（输入原文）', redactContent(e.hit_content || record?.request_body_content) || '-'],
-    ['判断原因', e.reason || '-'],
-    ['命中规则', e.rule_name || e.rule || e.rule_id || '-'],
-    ['规则组', e.rule_group || '-'],
-    ['命中方式', e.match_method || '-'],
-    ['命中片段', e.matched_text || '-'],
-    ['检测方向', fieldText('direction', e.direction, zh)],
-    ['检测模式', fieldText('detectMode', e.detect_mode, zh)],
-    ['严重度', e.severity
-      ? <Tag color={fieldColor('severity', e.severity)}>{fieldText('severity', e.severity, zh)}</Tag>
+  const items: Array<[string, string, React.ReactNode]> = [
+    ['auditEvent.detail.hitContent', t('auditEvent.detail.hitContent'), redactContent(e.hit_content || record?.request_body_content) || '-'],
+    ['auditEvent.detail.reason', t('auditEvent.detail.reason'), reasonText],
+    ['auditEvent.detail.rule', t('auditEvent.detail.rule'), e.rule_name || e.rule || e.rule_id || '-'],
+    ['auditEvent.detail.ruleGroup', t('auditEvent.detail.ruleGroup'), e.rule_group || '-'],
+    ['auditEvent.detail.matchMethod', t('auditEvent.detail.matchMethod'), e.match_method || '-'],
+    ['auditEvent.detail.matchedText', t('auditEvent.detail.matchedText'), e.matched_text || '-'],
+    ['auditEvent.detail.direction', t('auditEvent.detail.direction'), fieldText('direction', e.direction, isZh)],
+    ['auditEvent.detail.detectMode', t('auditEvent.detail.detectMode'), fieldText('detectMode', e.detect_mode, isZh)],
+    ['auditEvent.detail.severity', t('auditEvent.detail.severity'), e.severity
+      ? <Tag color={fieldColor('severity', e.severity)}>{fieldText('severity', e.severity, isZh)}</Tag>
       : '-'],
-    ['置信度', e.score != null ? String(e.score) : '-'],
-    ['处置结果', <Tag color={DISPOSITION_COLOR[d]}>{fieldText('action', d, zh)}</Tag>],
-    ['事件描述', e.detail || '-'],
+    ['auditEvent.detail.score', t('auditEvent.detail.score'), e.score != null ? String(e.score) : '-'],
+    ['auditEvent.detail.action', t('auditEvent.detail.action'), <Tag color={DISPOSITION_COLOR[d]}>{fieldText('action', d, isZh)}</Tag>],
+    ['auditEvent.detail.description', t('auditEvent.detail.description'), detailText],
   ];
 
   // request-block 在 header 阶段短路，审计事件只有客观拦截事实：读不到命中词、判断原因、
@@ -163,17 +190,18 @@ export const renderEventDetail = (record: any, event?: any, zh = true): React.Re
   // 这些字段有真实内容，保持完整展示；白名单内为空仍显示 "-"，不按值隐藏，以保留
   // "本该有值却没产出"的诊断信号。
   const HIDDEN_FOR_REQUEST_BLOCK = new Set([
-    '命中内容（输入原文）', '判断原因', '命中片段', '检测模式',
+    'auditEvent.detail.hitContent', 'auditEvent.detail.reason',
+    'auditEvent.detail.matchedText', 'auditEvent.detail.detectMode',
   ]);
   const visibleItems = e.source === 'request-block'
-    ? items.filter(([label]) => !HIDDEN_FOR_REQUEST_BLOCK.has(label))
+    ? items.filter(([key]) => !HIDDEN_FOR_REQUEST_BLOCK.has(key))
     : items;
 
   return (
     <div>
       <Descriptions bordered size="small" column={1} style={{ maxWidth: 720 }}>
-        {visibleItems.map(([label, value]) => (
-          <Descriptions.Item key={label} label={label}>
+        {visibleItems.map(([key, label, value]) => (
+          <Descriptions.Item key={key} label={label}>
             {typeof value === 'string' && value.length > 40
               ? <span style={LONG_TEXT}>{value}</span>
               : <span>{value || '-'}</span>}
@@ -212,111 +240,111 @@ type AdminActionRule = {
 // 越具体越靠前；带路径参数的用正则吞掉 {name}/{id}/{sessionId}/{no}
 const ADMIN_ACTION_RULES: AdminActionRule[] = [
   // —— 影子AI管理 ——
-  { re: /^PUT \/v1\/ai-shadow\/action\/batch$/, menu: '影子AI管理', page: '路由准入', verb: '批量更新', item: '已授权消费者名单' },
-  { re: /^PUT \/v1\/ai-shadow\/action$/, menu: '影子AI管理', page: '路由准入', verb: '调整', item: '消费者授权 / 阻断' },
-  { re: /^(PUT|POST|DELETE) \/v1\/ai-shadow\/consumers.*$/, menu: '影子AI管理', page: '路由准入', verb: '调整', item: '消费者名单' },
-  { re: /^PUT \/v1\/ai-shadow\/authorized-domains$/, menu: '影子AI管理', page: '域名白名单', verb: '修改', item: '授权域名名单' },
-  { re: /^PUT \/v1\/ai-shadow\/dns-policy$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: 'DNS 检测策略' },
-  { re: /^PUT \/v1\/ai-shadow\/detect-mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '检测模式' },
-  { re: /^PUT \/v1\/ai-shadow\/mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '路由运行模式（监控 / 管控）' },
-  { re: /^PUT \/v1\/ai-shadow\/enabled$/, menu: '影子AI管理', page: '影子AI配置', verb: '切换', item: '影子AI 总开关' },
-  { re: /^PUT \/v1\/ai-shadow\/capture\/config$/, menu: '影子AI管理', page: '旁路采集', verb: '修改', item: '采集 / 回注网口' },
-  { re: /^POST \/v1\/ai-kb\/license\/import$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '导入', item: '授权文件' },
-  { re: /^POST \/v1\/ai-kb\/online-update$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '在线更新', item: '分类知识库' },
-  { re: /^POST \/v1\/ai-kb\/sync-gateway$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '同步到网关', item: '分类知识库' },
-  { re: /^POST \/v1\/ai-kb\/import$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '导入', item: '分类知识库' },
-  { re: /^POST \/v1\/ai-kb\/online-setting$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '修改', item: '在线更新设置' },
-  { re: /^POST \/v1\/ai-kb\/rollback\/.+$/, menu: '影子AI管理', page: 'AI分类知识库', verb: '回滚', item: '分类知识库版本' },
+  { re: /^PUT \/v1\/ai-shadow\/action\/batch$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.batchUpdate', item: 'adminAction.item.authorizedConsumers' },
+  { re: /^PUT \/v1\/ai-shadow\/action$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.adjust', item: 'adminAction.item.consumerAuthz' },
+  { re: /^(PUT|POST|DELETE) \/v1\/ai-shadow\/consumers.*$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.adjust', item: 'adminAction.item.consumerList' },
+  { re: /^PUT \/v1\/ai-shadow\/authorized-domains$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.domainWhitelist', verb: 'adminAction.verb.modify', item: 'adminAction.item.authorizedDomains' },
+  { re: /^PUT \/v1\/ai-shadow\/dns-policy$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.dnsPolicy' },
+  { re: /^PUT \/v1\/ai-shadow\/detect-mode$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.detectMode' },
+  { re: /^PUT \/v1\/ai-shadow\/mode$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.routeRunMode' },
+  { re: /^PUT \/v1\/ai-shadow\/enabled$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'adminAction.verb.toggle', item: 'adminAction.item.shadowAiMasterSwitch' },
+  { re: /^PUT \/v1\/ai-shadow\/capture\/config$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.bypassCapture', verb: 'adminAction.verb.modify', item: 'adminAction.item.captureInterface' },
+  { re: /^POST \/v1\/ai-kb\/license\/import$/, menu: 'menu.aiShadowManagement', page: 'menu.aiKb', verb: 'adminAction.verb.import', item: 'adminAction.item.licenseFile' },
+  { re: /^POST \/v1\/ai-kb\/online-update$/, menu: 'menu.aiShadowManagement', page: 'menu.aiKb', verb: 'adminAction.verb.onlineUpdate', item: 'adminAction.item.aiKb' },
+  { re: /^POST \/v1\/ai-kb\/sync-gateway$/, menu: 'menu.aiShadowManagement', page: 'menu.aiKb', verb: 'adminAction.verb.syncToGateway', item: 'adminAction.item.aiKb' },
+  { re: /^POST \/v1\/ai-kb\/import$/, menu: 'menu.aiShadowManagement', page: 'menu.aiKb', verb: 'adminAction.verb.import', item: 'adminAction.item.aiKb' },
+  { re: /^POST \/v1\/ai-kb\/online-setting$/, menu: 'menu.aiShadowManagement', page: 'menu.aiKb', verb: 'adminAction.verb.modify', item: 'adminAction.item.onlineSetting' },
+  { re: /^POST \/v1\/ai-kb\/rollback\/.+$/, menu: 'menu.aiShadowManagement', page: 'menu.aiKb', verb: 'adminAction.verb.rollback', item: 'adminAction.item.aiKbVersion' },
 
   // —— AI安全 ——
-  { re: /^POST \/v1\/compliance-kb\/import$/, menu: 'AI安全', page: '内容合规词库', verb: '离线导入', item: '合规词库' },
-  { re: /^POST \/v1\/compliance-kb\/online-update$/, menu: 'AI安全', page: '内容合规词库', verb: '在线更新', item: '合规词库' },
-  { re: /^POST \/v1\/compliance-kb\/rollback\/.+$/, menu: 'AI安全', page: '内容合规词库', verb: '回滚', item: '合规词库版本' },
-  { re: /^POST \/v1\/compliance-kb\/sync-gateway$/, menu: 'AI安全', page: '内容合规词库', verb: '同步到网关', item: '合规词库' },
+  { re: /^POST \/v1\/compliance-kb\/import$/, menu: 'menu.aiContentSecurity', page: 'menu.complianceLexicon', verb: 'adminAction.verb.offlineImport', item: 'adminAction.item.complianceLexicon' },
+  { re: /^POST \/v1\/compliance-kb\/online-update$/, menu: 'menu.aiContentSecurity', page: 'menu.complianceLexicon', verb: 'adminAction.verb.onlineUpdate', item: 'adminAction.item.complianceLexicon' },
+  { re: /^POST \/v1\/compliance-kb\/rollback\/.+$/, menu: 'menu.aiContentSecurity', page: 'menu.complianceLexicon', verb: 'adminAction.verb.rollback', item: 'adminAction.item.complianceLexiconVersion' },
+  { re: /^POST \/v1\/compliance-kb\/sync-gateway$/, menu: 'menu.aiContentSecurity', page: 'menu.complianceLexicon', verb: 'adminAction.verb.syncToGateway', item: 'adminAction.item.complianceLexicon' },
   // 插件实例 / 作用路由类动作不在此登记：菜单页随插件而变（基础安全下是 WAF、请求拦截），
   // 由下方 describePluginAction 按插件名落到具体页面。
 
   // —— AI智能体安全 / 行为分析 ——
-  { re: /^POST \/v1\/ai-principals\/[^/]+\/actions$/, menu: 'AI智能体安全', page: '防护配置', verb: '处置', item: '智能体主体' },
-  { re: /^PUT \/v1\/ai-principals\/[^/]+$/, menu: 'AI智能体安全', page: '防护配置', verb: '修改', item: '主体信息' },
-  { re: /^POST \/v1\/ai-principals\/import$/, menu: '行为分析', page: '用户/智能体画像', verb: '导入', item: '主体清单' },
-  { re: /^GET \/v1\/ai-principals\/export$/, menu: '行为分析', page: '用户/智能体画像', verb: '导出', item: '主体清单' },
-  { re: /^POST \/v1\/ai-isolations$/, menu: 'AI智能体安全', page: '防护配置', verb: '新建', item: '隔离策略' },
-  { re: /^DELETE \/v1\/ai-isolations\/.+$/, menu: 'AI智能体安全', page: '防护配置', verb: '解除', item: '隔离策略' },
-  { re: /^DELETE \/v1\/agent-guard\/sessions\/[^/]+$/, menu: 'AI智能体安全', page: 'Session监控', verb: '清理', item: '会话记录' },
-  { re: /^PUT \/v1\/behavior-analysis\/alerts\/[^/]+\/disposition$/, menu: '行为分析', page: '告警中心', verb: '处置', item: '告警' },
-  { re: /^POST \/v1\/behavior-analysis\/baselines\/[^/]+\/[^/]+\/rebuild$/, menu: '行为分析', page: '用户/智能体画像', verb: '重建', item: '画像基线' },
-  { re: /^PUT \/v1\/behavior-analysis\/config$/, menu: '行为分析', page: '行为分析配置', verb: '修改', item: '检测配置' },
+  { re: /^POST \/v1\/ai-principals\/[^/]+\/actions$/, menu: 'menu.aiAgentGuard', page: 'menu.aiAgentGuardConfig', verb: 'adminAction.verb.handle', item: 'adminAction.item.agentPrincipal' },
+  { re: /^PUT \/v1\/ai-principals\/[^/]+$/, menu: 'menu.aiAgentGuard', page: 'menu.aiAgentGuardConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.principalInfo' },
+  { re: /^POST \/v1\/ai-principals\/import$/, menu: 'menu.behaviorAnalysis', page: 'menu.behaviorProfiles', verb: 'adminAction.verb.import', item: 'adminAction.item.principalList' },
+  { re: /^GET \/v1\/ai-principals\/export$/, menu: 'menu.behaviorAnalysis', page: 'menu.behaviorProfiles', verb: 'adminAction.verb.export', item: 'adminAction.item.principalList' },
+  { re: /^POST \/v1\/ai-isolations$/, menu: 'menu.aiAgentGuard', page: 'menu.aiAgentGuardConfig', verb: 'adminAction.verb.create', item: 'adminAction.item.isolationPolicy' },
+  { re: /^DELETE \/v1\/ai-isolations\/.+$/, menu: 'menu.aiAgentGuard', page: 'menu.aiAgentGuardConfig', verb: 'adminAction.verb.unbind', item: 'adminAction.item.isolationPolicy' },
+  { re: /^DELETE \/v1\/agent-guard\/sessions\/[^/]+$/, menu: 'menu.aiAgentGuard', page: 'menu.aiAgentGuardSessions', verb: 'adminAction.verb.cleanup', item: 'adminAction.item.sessionRecord' },
+  { re: /^PUT \/v1\/behavior-analysis\/alerts\/[^/]+\/disposition$/, menu: 'menu.behaviorAnalysis', page: 'menu.behaviorAlerts', verb: 'adminAction.verb.handle', item: 'adminAction.item.alert' },
+  { re: /^POST \/v1\/behavior-analysis\/baselines\/[^/]+\/[^/]+\/rebuild$/, menu: 'menu.behaviorAnalysis', page: 'menu.behaviorProfiles', verb: 'adminAction.verb.rebuild', item: 'adminAction.item.profileBaseline' },
+  { re: /^PUT \/v1\/behavior-analysis\/config$/, menu: 'menu.behaviorAnalysis', page: 'adminAction.page.behaviorConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.detectionConfig' },
 
   // —— AI网关管理 ——
-  { re: /^DELETE \/v1\/ai\/routes\/.+$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '删除', item: 'AI 路由' },
-  { re: /^PUT \/v1\/ai\/routes(\/.+)?$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '修改', item: 'AI 路由' },
-  { re: /^POST \/v1\/ai\/routes$/, menu: 'AI网关管理', page: 'AI路由管理', verb: '新建', item: 'AI 路由' },
-  { re: /^POST \/v1\/ai\/providers$/, menu: 'AI网关管理', page: 'AI服务提供者管理', verb: '新建', item: 'AI 服务提供者' },
-  { re: /^PUT \/v1\/ai\/providers\/[^/]+$/, menu: 'AI网关管理', page: 'AI服务提供者管理', verb: '修改', item: 'AI 服务提供者' },
-  { re: /^DELETE \/v1\/ai\/providers\/[^/]+$/, menu: 'AI网关管理', page: 'AI服务提供者管理', verb: '删除', item: 'AI 服务提供者' },
-  { re: /^PUT \/v1\/mcpServer\/consumers$/, menu: 'AI网关管理', page: 'MCP管理', verb: '授权', item: 'MCP 消费者' },
-  { re: /^DELETE \/v1\/mcpServer\/consumers$/, menu: 'AI网关管理', page: 'MCP管理', verb: '取消授权', item: 'MCP 消费者' },
-  { re: /^(PUT|POST) \/v1\/mcpServer$/, menu: 'AI网关管理', page: 'MCP管理', verb: '保存', item: 'MCP 服务' },
-  { re: /^POST \/v1\/mcpServer\/swaggerToMcpConfig$/, menu: 'AI网关管理', page: 'MCP管理', verb: '转换', item: 'Swagger 转 MCP 配置' },
-  { re: /^DELETE \/v1\/mcpServer\/[^/]+$/, menu: 'AI网关管理', page: 'MCP管理', verb: '删除', item: 'MCP 服务' },
+  { re: /^DELETE \/v1\/ai\/routes\/.+$/, menu: 'menu.aiServiceManagement', page: 'menu.aiRouteManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.aiRoute' },
+  { re: /^PUT \/v1\/ai\/routes(\/.+)?$/, menu: 'menu.aiServiceManagement', page: 'menu.aiRouteManagement', verb: 'adminAction.verb.modify', item: 'adminAction.item.aiRoute' },
+  { re: /^POST \/v1\/ai\/routes$/, menu: 'menu.aiServiceManagement', page: 'menu.aiRouteManagement', verb: 'adminAction.verb.create', item: 'adminAction.item.aiRoute' },
+  { re: /^POST \/v1\/ai\/providers$/, menu: 'menu.aiServiceManagement', page: 'menu.llmProviderManagement', verb: 'adminAction.verb.create', item: 'adminAction.item.aiProvider' },
+  { re: /^PUT \/v1\/ai\/providers\/[^/]+$/, menu: 'menu.aiServiceManagement', page: 'menu.llmProviderManagement', verb: 'adminAction.verb.modify', item: 'adminAction.item.aiProvider' },
+  { re: /^DELETE \/v1\/ai\/providers\/[^/]+$/, menu: 'menu.aiServiceManagement', page: 'menu.llmProviderManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.aiProvider' },
+  { re: /^PUT \/v1\/mcpServer\/consumers$/, menu: 'menu.aiServiceManagement', page: 'menu.mcpManagement', verb: 'adminAction.verb.authorize', item: 'adminAction.item.mcpConsumer' },
+  { re: /^DELETE \/v1\/mcpServer\/consumers$/, menu: 'menu.aiServiceManagement', page: 'menu.mcpManagement', verb: 'adminAction.verb.revoke', item: 'adminAction.item.mcpConsumer' },
+  { re: /^(PUT|POST) \/v1\/mcpServer$/, menu: 'menu.aiServiceManagement', page: 'menu.mcpManagement', verb: 'adminAction.verb.save', item: 'adminAction.item.mcpServer' },
+  { re: /^POST \/v1\/mcpServer\/swaggerToMcpConfig$/, menu: 'menu.aiServiceManagement', page: 'menu.mcpManagement', verb: 'adminAction.verb.convert', item: 'adminAction.item.swaggerToMcp' },
+  { re: /^DELETE \/v1\/mcpServer\/[^/]+$/, menu: 'menu.aiServiceManagement', page: 'menu.mcpManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.mcpServer' },
 
   // —— 消费者管理 ——
-  { re: /^POST \/v1\/consumers$/, menu: '消费者管理', page: '消费者管理', verb: '新建', item: '消费者' },
-  { re: /^PUT \/v1\/consumers\/[^/]+$/, menu: '消费者管理', page: '消费者管理', verb: '修改', item: '消费者' },
-  { re: /^DELETE \/v1\/consumers\/[^/]+$/, menu: '消费者管理', page: '消费者管理', verb: '删除', item: '消费者' },
+  { re: /^POST \/v1\/consumers$/, menu: 'menu.consumerManagement', page: 'menu.consumerManagement', verb: 'adminAction.verb.create', item: 'adminAction.item.consumer' },
+  { re: /^PUT \/v1\/consumers\/[^/]+$/, menu: 'menu.consumerManagement', page: 'menu.consumerManagement', verb: 'adminAction.verb.modify', item: 'adminAction.item.consumer' },
+  { re: /^DELETE \/v1\/consumers\/[^/]+$/, menu: 'menu.consumerManagement', page: 'menu.consumerManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.consumer' },
 
   // —— 日志与审计 ——
-  { re: /^GET \/v1\/access-logs\/export$/, menu: '日志与审计', page: '会话日志', verb: '导出', item: '会话日志' },
-  { re: /^GET \/v1\/audit-chain\/admin-operations\/export$/, menu: '日志与审计', page: '系统操作审计', verb: '导出', item: '系统操作审计记录' },
-  { re: /^GET \/v1\/audit-chain\/export\/.+$/, menu: '日志与审计', page: '审计日志', verb: '导出', item: '会话审计日志' },
-  { re: /^DELETE \/v1\/audit-chain\/logs\/session\/.+$/, menu: '日志与审计', page: '审计日志', verb: '清理', item: '会话审计日志' },
-  { re: /^PUT \/v1\/audit-chain\/config$/, menu: '日志与审计', page: '审计日志', verb: '修改', item: '审计策略' },
-  { re: /^POST \/v1\/audit-chain\/cleanup$/, menu: '日志与审计', page: '审计日志', verb: '清理', item: '过期审计记录' },
+  { re: /^GET \/v1\/access-logs\/export$/, menu: 'menu.logsAudit', page: 'menu.accessLogs', verb: 'adminAction.verb.export', item: 'menu.accessLogs' },
+  { re: /^GET \/v1\/audit-chain\/admin-operations\/export$/, menu: 'menu.logsAudit', page: 'menu.adminOperationAudit', verb: 'adminAction.verb.export', item: 'adminAction.item.adminAuditRecord' },
+  { re: /^GET \/v1\/audit-chain\/export\/.+$/, menu: 'menu.logsAudit', page: 'menu.auditLogs', verb: 'adminAction.verb.export', item: 'adminAction.item.sessionAuditLog' },
+  { re: /^DELETE \/v1\/audit-chain\/logs\/session\/.+$/, menu: 'menu.logsAudit', page: 'menu.auditLogs', verb: 'adminAction.verb.cleanup', item: 'adminAction.item.sessionAuditLog' },
+  { re: /^PUT \/v1\/audit-chain\/config$/, menu: 'menu.logsAudit', page: 'menu.auditLogs', verb: 'adminAction.verb.modify', item: 'adminAction.item.auditPolicy' },
+  { re: /^POST \/v1\/audit-chain\/cleanup$/, menu: 'menu.logsAudit', page: 'menu.auditLogs', verb: 'adminAction.verb.cleanup', item: 'adminAction.item.expiredAuditRecords' },
 
   // —— 系统设置（配置备份与恢复）——
-  { re: /^(PUT|POST|DELETE) \/v1\/config-version\/.*$/, menu: '系统设置', page: '配置备份与恢复', verb: '执行', item: '配置备份 / 恢复' },
+  { re: /^(PUT|POST|DELETE) \/v1\/config-version\/.*$/, menu: 'menu.systemSettings', page: 'adminAction.page.configBackup', verb: 'adminAction.verb.execute', item: 'adminAction.item.configBackupRestore' },
 
-  { re: /^GET \/v1\/config-version\/backup\/export$/, menu: '系统设置', page: '配置备份与恢复', verb: '导出', item: '配置备份' },
+  { re: /^GET \/v1\/config-version\/backup\/export$/, menu: 'menu.systemSettings', page: 'adminAction.page.configBackup', verb: 'adminAction.verb.export', item: 'adminAction.item.configBackup' },
 
   // —— 插件配置 ——
-  { re: /^POST \/v1\/wasm-plugins$/, menu: '插件配置', page: '插件配置', verb: '新建', item: 'WASM 插件' },
-  { re: /^PUT \/v1\/wasm-plugins\/[^/]+$/, menu: '插件配置', page: '插件配置', verb: '修改', item: 'WASM 插件' },
-  { re: /^DELETE \/v1\/wasm-plugins\/[^/]+$/, menu: '插件配置', page: '插件配置', verb: '删除', item: 'WASM 插件' },
+  { re: /^POST \/v1\/wasm-plugins$/, menu: 'menu.pluginManagement', page: 'menu.pluginManagement', verb: 'adminAction.verb.create', item: 'adminAction.item.wasmPlugin' },
+  { re: /^PUT \/v1\/wasm-plugins\/[^/]+$/, menu: 'menu.pluginManagement', page: 'menu.pluginManagement', verb: 'adminAction.verb.modify', item: 'adminAction.item.wasmPlugin' },
+  { re: /^DELETE \/v1\/wasm-plugins\/[^/]+$/, menu: 'menu.pluginManagement', page: 'menu.pluginManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.wasmPlugin' },
 
   // —— 上游网关资源（菜单在 ASG 已隐藏，仅直接调用 API 时留痕）——
-  { re: /^POST \/v1\/routes$/, menu: '路由配置', page: '路由配置', verb: '新建', item: '路由' },
-  { re: /^PUT \/v1\/routes\/[^/]+$/, menu: '路由配置', page: '路由配置', verb: '修改', item: '路由' },
-  { re: /^DELETE \/v1\/routes\/[^/]+$/, menu: '路由配置', page: '路由配置', verb: '删除', item: '路由' },
-  { re: /^POST \/v1\/domains$/, menu: '域名管理', page: '域名管理', verb: '新建', item: '域名' },
-  { re: /^PUT \/v1\/domains\/[^/]+\/plugin-instances\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '保存', item: '域名防护配置' },
-  { re: /^DELETE \/v1\/domains\/[^/]+\/plugin-instances\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '移除', item: '域名防护插件' },
-  { re: /^PUT \/v1\/domains\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '修改', item: '域名' },
-  { re: /^DELETE \/v1\/domains\/[^/]+$/, menu: '域名管理', page: '域名管理', verb: '删除', item: '域名' },
-  { re: /^PUT \/v1\/services\/[^/]+\/plugin-instances\/[^/]+$/, menu: '服务列表', page: '服务列表', verb: '保存', item: '服务防护配置' },
-  { re: /^DELETE \/v1\/services\/[^/]+\/plugin-instances\/[^/]+$/, menu: '服务列表', page: '服务列表', verb: '移除', item: '服务防护插件' },
-  { re: /^POST \/v1\/service-sources$/, menu: '服务来源', page: '服务来源', verb: '新建', item: '服务来源' },
-  { re: /^PUT \/v1\/service-sources\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '修改', item: '服务来源' },
-  { re: /^DELETE \/v1\/service-sources\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '删除', item: '服务来源' },
-  { re: /^POST \/v1\/proxy-servers$/, menu: '服务来源', page: '服务来源', verb: '新建', item: '代理服务器' },
-  { re: /^PUT \/v1\/proxy-servers\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '修改', item: '代理服务器' },
-  { re: /^DELETE \/v1\/proxy-servers\/[^/]+$/, menu: '服务来源', page: '服务来源', verb: '删除', item: '代理服务器' },
-  { re: /^POST \/v1\/tls-certificates$/, menu: '证书管理', page: '证书管理', verb: '新建', item: 'TLS 证书' },
-  { re: /^PUT \/v1\/tls-certificates\/[^/]+$/, menu: '证书管理', page: '证书管理', verb: '修改', item: 'TLS 证书' },
-  { re: /^DELETE \/v1\/tls-certificates\/[^/]+$/, menu: '证书管理', page: '证书管理', verb: '删除', item: 'TLS 证书' },
+  { re: /^POST \/v1\/routes$/, menu: 'menu.routeConfig', page: 'menu.routeConfig', verb: 'adminAction.verb.create', item: 'adminAction.item.route' },
+  { re: /^PUT \/v1\/routes\/[^/]+$/, menu: 'menu.routeConfig', page: 'menu.routeConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.route' },
+  { re: /^DELETE \/v1\/routes\/[^/]+$/, menu: 'menu.routeConfig', page: 'menu.routeConfig', verb: 'adminAction.verb.delete', item: 'adminAction.item.route' },
+  { re: /^POST \/v1\/domains$/, menu: 'menu.domainManagement', page: 'menu.domainManagement', verb: 'adminAction.verb.create', item: 'adminAction.item.domain' },
+  { re: /^PUT \/v1\/domains\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'menu.domainManagement', page: 'menu.domainManagement', verb: 'adminAction.verb.save', item: 'adminAction.item.domainProtectionConfig' },
+  { re: /^DELETE \/v1\/domains\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'menu.domainManagement', page: 'menu.domainManagement', verb: 'adminAction.verb.remove', item: 'adminAction.item.domainProtectionPlugin' },
+  { re: /^PUT \/v1\/domains\/[^/]+$/, menu: 'menu.domainManagement', page: 'menu.domainManagement', verb: 'adminAction.verb.modify', item: 'adminAction.item.domain' },
+  { re: /^DELETE \/v1\/domains\/[^/]+$/, menu: 'menu.domainManagement', page: 'menu.domainManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.domain' },
+  { re: /^PUT \/v1\/services\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'menu.serviceList', page: 'menu.serviceList', verb: 'adminAction.verb.save', item: 'adminAction.item.serviceProtectionConfig' },
+  { re: /^DELETE \/v1\/services\/[^/]+\/plugin-instances\/[^/]+$/, menu: 'menu.serviceList', page: 'menu.serviceList', verb: 'adminAction.verb.remove', item: 'adminAction.item.serviceProtectionPlugin' },
+  { re: /^POST \/v1\/service-sources$/, menu: 'menu.serviceSources', page: 'menu.serviceSources', verb: 'adminAction.verb.create', item: 'menu.serviceSources' },
+  { re: /^PUT \/v1\/service-sources\/[^/]+$/, menu: 'menu.serviceSources', page: 'menu.serviceSources', verb: 'adminAction.verb.modify', item: 'menu.serviceSources' },
+  { re: /^DELETE \/v1\/service-sources\/[^/]+$/, menu: 'menu.serviceSources', page: 'menu.serviceSources', verb: 'adminAction.verb.delete', item: 'menu.serviceSources' },
+  { re: /^POST \/v1\/proxy-servers$/, menu: 'menu.serviceSources', page: 'menu.serviceSources', verb: 'adminAction.verb.create', item: 'adminAction.item.proxyServer' },
+  { re: /^PUT \/v1\/proxy-servers\/[^/]+$/, menu: 'menu.serviceSources', page: 'menu.serviceSources', verb: 'adminAction.verb.modify', item: 'adminAction.item.proxyServer' },
+  { re: /^DELETE \/v1\/proxy-servers\/[^/]+$/, menu: 'menu.serviceSources', page: 'menu.serviceSources', verb: 'adminAction.verb.delete', item: 'adminAction.item.proxyServer' },
+  { re: /^POST \/v1\/tls-certificates$/, menu: 'menu.certManagement', page: 'menu.certManagement', verb: 'adminAction.verb.create', item: 'adminAction.item.tlsCertificate' },
+  { re: /^PUT \/v1\/tls-certificates\/[^/]+$/, menu: 'menu.certManagement', page: 'menu.certManagement', verb: 'adminAction.verb.modify', item: 'adminAction.item.tlsCertificate' },
+  { re: /^DELETE \/v1\/tls-certificates\/[^/]+$/, menu: 'menu.certManagement', page: 'menu.certManagement', verb: 'adminAction.verb.delete', item: 'adminAction.item.tlsCertificate' },
 
   // —— 细粒度业务动作（业务自报，无 HTTP 方法）——
-  { re: /^set_mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '路由运行模式（监控 / 管控）' },
-  { re: /^set_detect_mode$/, menu: '影子AI管理', page: '影子AI配置', verb: '修改', item: '检测模式' },
-  { re: /^enable_shadow_ai$/, menu: '影子AI管理', page: '影子AI配置', verb: '开启', item: '影子AI 总开关' },
-  { re: /^disable_shadow_ai$/, menu: '影子AI管理', page: '影子AI配置', verb: '关闭', item: '影子AI 总开关' },
-  { re: /^authorize$/, menu: '影子AI管理', page: '路由准入', verb: '授权', item: '消费者' },
-  { re: /^block$/, menu: '影子AI管理', page: '路由准入', verb: '阻断', item: '消费者' },
-  { re: /^auto_manage$/, menu: '影子AI管理', page: '路由准入', verb: '自动调整', item: '消费者管控' },
-  { re: /^replace_consumers$/, menu: '影子AI管理', page: '路由准入', verb: '批量更新', item: '已授权消费者名单' },
-  { re: /^authorize_domain$/, menu: '影子AI管理', page: '域名白名单', verb: '授权', item: '域名' },
-  { re: /^deauthorize_domain$/, menu: '影子AI管理', page: '域名白名单', verb: '取消授权', item: '域名' },
-  { re: /^set_capture_config$/, menu: '影子AI管理', page: '旁路采集', verb: '修改', item: '采集 / 回注网口' },
+  { re: /^set_mode$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.routeRunMode' },
+  { re: /^set_detect_mode$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'adminAction.verb.modify', item: 'adminAction.item.detectMode' },
+  { re: /^enable_shadow_ai$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'auditAction.on', item: 'adminAction.item.shadowAiMasterSwitch' },
+  { re: /^disable_shadow_ai$/, menu: 'menu.aiShadowManagement', page: 'menu.aiShadowConfig', verb: 'auditAction.off', item: 'adminAction.item.shadowAiMasterSwitch' },
+  { re: /^authorize$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.authorize', item: 'adminAction.item.consumer' },
+  { re: /^block$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.block', item: 'adminAction.item.consumer' },
+  { re: /^auto_manage$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.autoAdjust', item: 'adminAction.item.consumerControl' },
+  { re: /^replace_consumers$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.routeAdmission', verb: 'adminAction.verb.batchUpdate', item: 'adminAction.item.authorizedConsumers' },
+  { re: /^authorize_domain$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.domainWhitelist', verb: 'adminAction.verb.authorize', item: 'adminAction.item.domain' },
+  { re: /^deauthorize_domain$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.domainWhitelist', verb: 'adminAction.verb.revoke', item: 'adminAction.item.domain' },
+  { re: /^set_capture_config$/, menu: 'menu.aiShadowManagement', page: 'adminAction.page.bypassCapture', verb: 'adminAction.verb.modify', item: 'adminAction.item.captureInterface' },
 ];
 
 /**
@@ -325,23 +353,23 @@ const ADMIN_ACTION_RULES: AdminActionRule[] = [
  * 改菜单或新增插件时同步这里，否则审计会显示已经不存在的菜单名。
  */
 const PLUGIN_PAGE: Record<string, { menu: string; page: string }> = {
-  waf: { menu: '基础安全', page: 'WAF' },
-  'request-block': { menu: '基础安全', page: '请求拦截' },
-  'ai-prompt-guard': { menu: 'AI安全', page: '提示注入防护' },
-  'ai-pii-guard': { menu: 'AI安全', page: '个人信息保护' },
-  'ai-security-guard': { menu: 'AI安全', page: '合规防护' },
-  'asg-data-masking': { menu: 'AI安全', page: '数据脱敏防护' },
-  'ai-agent-guard': { menu: 'AI智能体安全', page: '防护配置' },
+  waf: { menu: 'menu.basicSecurity', page: 'menu.aiWafProtection' },
+  'request-block': { menu: 'menu.basicSecurity', page: 'menu.aiKeywordFilter' },
+  'ai-prompt-guard': { menu: 'menu.aiContentSecurity', page: 'menu.aiPromptGuard' },
+  'ai-pii-guard': { menu: 'menu.aiContentSecurity', page: 'menu.aiPiiGuard' },
+  'ai-security-guard': { menu: 'menu.aiContentSecurity', page: 'menu.aiSecurityGuard' },
+  'asg-data-masking': { menu: 'menu.aiContentSecurity', page: 'menu.aiDataMasking' },
+  'ai-agent-guard': { menu: 'menu.aiAgentGuard', page: 'menu.aiAgentGuardConfig' },
 };
 
 const pluginTarget = (pluginName: string) => PLUGIN_PAGE[pluginName]
-  || { menu: 'AI安全', page: pluginName };
+  || { menu: 'menu.aiContentSecurity', page: pluginName };
 
 /**
  * 插件配置类动作：作用域（global / 某条路由）× 方法（写 / 删）× 形态（实例配置 / 作用路由）。
  * 未登记的插件不丢事件，落到「AI安全 › 插件名」，等菜单补齐后再更新 PLUGIN_PAGE。
  */
-const describePluginAction = (raw: string): AdminActionDesc | null => {
+const describePluginAction = (raw: string, t: (key: string) => string): AdminActionDesc | null => {
   const inst = /^(PUT|POST|DELETE) \/v1\/(global|routes\/[^/]+)\/plugin-instances\/([^/?]+)$/.exec(raw);
   if (inst) {
     const method = inst[1];
@@ -351,10 +379,10 @@ const describePluginAction = (raw: string): AdminActionDesc | null => {
     return {
       menu: target.menu,
       page: target.page,
-      verb: deleting ? (onRoute ? '移除' : '删除') : '保存',
-      item: deleting
-        ? (onRoute ? '路由作用域防护插件' : '防护插件实例')
-        : (onRoute ? '路由作用域防护配置' : '防护配置'),
+      verb: t(deleting ? (onRoute ? 'adminAction.verb.remove' : 'adminAction.verb.delete') : 'adminAction.verb.save'),
+      item: t(deleting
+        ? (onRoute ? 'adminAction.item.routeScopePlugin' : 'adminAction.item.pluginInstance')
+        : (onRoute ? 'adminAction.item.routeScopeConfig' : 'menu.aiAgentGuardConfig')),
       raw,
       matched: true,
     };
@@ -365,8 +393,8 @@ const describePluginAction = (raw: string): AdminActionDesc | null => {
     return {
       menu: target.menu,
       page: target.page,
-      verb: scope[1] === 'DELETE' ? '移除' : '保存',
-      item: '作用路由',
+      verb: t(scope[1] === 'DELETE' ? 'adminAction.verb.remove' : 'adminAction.verb.save'),
+      item: t('adminAction.item.scopeRoutes'),
       raw,
       matched: true,
     };
@@ -374,14 +402,17 @@ const describePluginAction = (raw: string): AdminActionDesc | null => {
   return null;
 };
 /** 把 action（兜底的 "METHOD /path"，或业务自报的细粒度动作名）翻译成业务可读描述。未匹配不猜、不硬翻。 */
-export const describeAdminAction = (action?: string): AdminActionDesc => {
+export const describeAdminAction = (action?: string, t: (key: string) => string = i18n.t): AdminActionDesc => {
   const raw = String(action || '').trim();
-  const pluginDesc = describePluginAction(raw);
+  const pluginDesc = describePluginAction(raw, t);
   if (pluginDesc) return pluginDesc;
   for (let i = 0; i < ADMIN_ACTION_RULES.length; i += 1) {
     const rule = ADMIN_ACTION_RULES[i];
     if (rule.re.test(raw)) {
-      return { menu: rule.menu, page: rule.page, verb: rule.verb, item: rule.item, raw, matched: true };
+      return {
+        menu: t(rule.menu), page: t(rule.page), verb: t(rule.verb), item: t(rule.item),
+        raw, matched: true,
+      };
     }
   }
   return { menu: '', page: '', verb: '', item: '', raw: raw || '-', matched: false };
@@ -396,48 +427,55 @@ export interface AdminResultDesc {
 }
 
 /** 结果归一：成功 / 失败 + 结果码 + 原因，替代裸 200/403/500。 */
-export const describeAdminResult = (httpStatus?: string | number): AdminResultDesc => {
+export const describeAdminResult = (
+  httpStatus?: string | number,
+  t: (key: string) => string = i18n.t,
+): AdminResultDesc => {
   const raw = httpStatus === null || httpStatus === undefined ? '' : String(httpStatus).trim();
   if (!raw || raw === '-' || raw === '0') {
     // 业务自报记录没有 HTTP 结果码；业务代码在成功路径写审计，按「成功」显示并标注来源。
-    return { ok: true, label: '成功', code: '—', reason: '业务上报，未记录结果码', noted: true };
+    return { ok: true, label: t('auditEvent.status.success'), code: '—', reason: t('auditEvent.status.businessReported'), noted: true };
   }
   const n = Number(raw);
   if (Number.isFinite(n)) {
-    if (n >= 200 && n < 400) return { ok: true, label: '成功', code: raw, reason: '', noted: false };
-    const reason = n === 401 ? '未认证'
-      : n === 403 ? '无权限'
-      : n === 404 ? '资源不存在'
-      : n === 409 ? '资源冲突'
-      : n === 429 ? '请求过于频繁'
-      : n >= 500 ? '服务异常'
-      : '请求失败';
-    return { ok: false, label: '失败', code: raw, reason, noted: false };
+    if (n >= 200 && n < 400) return { ok: true, label: t('auditEvent.status.success'), code: raw, reason: '', noted: false };
+    const reason = n === 401 ? t('auditEvent.reason.unauthenticated')
+      : n === 403 ? t('auditEvent.reason.forbidden')
+      : n === 404 ? t('auditEvent.reason.notFound')
+      : n === 409 ? t('auditEvent.reason.conflict')
+      : n === 429 ? t('auditEvent.reason.tooManyRequests')
+      : n >= 500 ? t('auditEvent.reason.serverError')
+      : t('auditEvent.reason.requestFailed');
+    return { ok: false, label: t('auditEvent.status.failed'), code: raw, reason, noted: false };
   }
-  return { ok: false, label: '失败', code: raw, reason: '状态未知', noted: false };
+  return { ok: false, label: t('auditEvent.status.failed'), code: raw, reason: t('auditEvent.status.unknown'), noted: false };
 };
 
 const MONO: React.CSSProperties = { fontFamily: 'monospace', wordBreak: 'break-all' };
 
 /** 系统操作审计详情：对齐原型的「摘要条 + 操作信息 / 执行信息分组 + 折叠技术信息」。安全收敛：不外泄 raw_json / query / 异常类名 / session_id。 */
-export const renderAdminOperationDetail = (r: any): React.ReactNode => {
+export const renderAdminOperationDetail = (
+  r: any,
+  t: (key: string, opts?: Record<string, any>) => string = i18n.t,
+  zh = true,
+): React.ReactNode => {
   let raw: any = {};
   try {
     raw = r && r.rawJson ? JSON.parse(r.rawJson) : {};
   } catch (e) {
     raw = {};
   }
-  const desc = describeAdminAction(r && r.action);
-  const res = describeAdminResult(r && r.httpStatus);
+  const desc = describeAdminAction(r && r.action, t);
+  const res = describeAdminResult(r && r.httpStatus, t);
   const actionStr = String((r && r.action) || '');
   const method = raw.http_method || (actionStr.indexOf(' ') > 0 ? actionStr.split(' ')[0] : '-');
   const path = raw.http_path || (actionStr.indexOf(' ') > 0 ? actionStr.slice(actionStr.indexOf(' ') + 1) : '-');
   const eventId = raw.event_id || '-';
-  const operator = (r && r.userId) || '-';
+  const operator = formatUserName((r && r.userId) || '-', t);
   const clientIp = (r && r.clientIp) || '-';
   const sourceLabel = r && r.source === 'ai_shadow_console'
-    ? '影子AI 配置（业务上报）'
-    : (r && r.source === 'admin_http' ? '控制台请求' : ((r && r.source) || '-'));
+    ? t('auditEvent.admin.sourceShadowAi')
+    : (r && r.source === 'admin_http' ? t('auditEvent.admin.sourceConsole') : ((r && r.source) || '-'));
   // 时间：与列表列同源（DTO 字段名是 timestampMs），按 Asia/Shanghai 展示，兼容历史字符串
   const ts = Number(r && r.timestampMs);
   const opTime = Number.isFinite(ts) && ts > 0
@@ -446,30 +484,30 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
   // 操作对象：业务自报目标优先；缺失时从路径（全局/路由作用域插件）或动作映射的配置项兜底。
   // 兜底在展示层做，历史记录（path/action 已入库）也能补上，不必回填数据库。
   const targetParts: string[] = [];
-  if (raw.route_name) targetParts.push(`路由 ${raw.route_name}`);
-  if (raw.consumer_name) targetParts.push(`消费者 ${raw.consumer_name}`);
-  if (raw.mode) targetParts.push(`模式 ${raw.mode}`);
+  if (raw.route_name) targetParts.push(`${t('adminAction.item.route')} ${raw.route_name}`);
+  if (raw.consumer_name) targetParts.push(`${t('adminAction.item.consumer')} ${raw.consumer_name}`);
+  if (raw.mode) targetParts.push(`${t('adminAction.item.mode')} ${raw.mode}`);
   const pluginLabels: Record<string, string> = {
-    'ai-prompt-guard': '提示注入防护',
-    'ai-pii-guard': '个人信息保护',
-    'asg-data-masking': '数据脱敏防护',
+    'ai-prompt-guard': t('menu.aiPromptGuard'),
+    'ai-pii-guard': t('menu.aiPiiGuard'),
+    'asg-data-masking': t('menu.aiDataMasking'),
     // waf 页面的 PLUGIN_NAME 是 waf（不是 ai-waf）；两个 key 都留，防历史/别名混用
     'waf': 'WAF',
     'ai-waf': 'WAF',
-    'ai-security-guard': '合规防护',
-    'request-block': '请求拦截',
-    'ai-agent-guard': 'AI智能体安全',
+    'ai-security-guard': t('menu.aiSecurityGuard'),
+    'request-block': t('menu.aiKeywordFilter'),
+    'ai-agent-guard': t('menu.aiAgentGuard'),
   };
   const pathStr = String(path || '');
   const routePlugin = pathStr.match(/\/v1\/routes\/([^/]+)\/plugin-instances\/([^/?]+)/);
   const globalPlugin = !routePlugin && pathStr.match(/\/v1\/global\/plugin-instances\/([^/?]+)/);
   if (routePlugin) {
-    if (!raw.route_name) targetParts.push(`路由 ${routePlugin[1]}`);
+    if (!raw.route_name) targetParts.push(`${t('adminAction.item.route')} ${routePlugin[1]}`);
     const pname = routePlugin[2];
-    targetParts.push(`插件 ${pluginLabels[pname] || pname}`);
+    targetParts.push(`${t('adminAction.item.plugin')} ${pluginLabels[pname] || pname}`);
   } else if (globalPlugin) {
     const pname = globalPlugin[1];
-    targetParts.push(`插件 ${pluginLabels[pname] || pname}`);
+    targetParts.push(`${t('adminAction.item.plugin')} ${pluginLabels[pname] || pname}`);
   }
   // 路径解析不出时（词库/备份/导出/影子AI开关等），用动作映射的配置项兜底。
   if (targetParts.length === 0 && desc.matched && desc.item) {
@@ -478,9 +516,8 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
   const target = targetParts.join('；') || '-';
   const detailText = (raw.detail && typeof raw.detail === 'string' && raw.detail.length < 200)
     ? raw.detail : '-';
-  // 历史记录的 detail 已按英文插件名入库（如「保存asg-data-masking防护配置」）；
-  // 展示层按当前插件中文名归一，长键优先，避免 waf 命中 ai-waf。
-  const change = detailText === '-' ? '-' : Object.keys(pluginLabels)
+  // 历史记录的 detail 已按英文插件名入库；展示层按当前语言插件名归一，长键优先，避免 waf 命中 ai-waf。
+  const change = detailText === '-' || zh ? detailText : Object.keys(pluginLabels)
     .sort((a, b) => b.length - a.length)
     .reduce((acc, key) => acc.split(key).join(pluginLabels[key]), detailText);
 
@@ -502,7 +539,7 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
               : <span style={MONO}>{desc.raw}</span>}
           </div>
           <div style={{ color: '#86909c', fontSize: 12, marginTop: 4 }}>
-            {opTime} · 操作者 {operator} · 来源 IP {clientIp}
+            {opTime} · {t('auditEvent.admin.operator')} {operator} · {t('auditEvent.admin.sourceIp')} {clientIp}
           </div>
         </div>
         <Tag color={res.ok ? 'green' : 'red'} style={{ marginTop: 2 }}>
@@ -510,45 +547,45 @@ export const renderAdminOperationDetail = (r: any): React.ReactNode => {
         </Tag>
       </div>
 
-      <h4 style={sectionTitle}><span style={bar} />操作信息</h4>
+      <h4 style={sectionTitle}><span style={bar} />{t('auditEvent.admin.sectionOperation')}</h4>
       <Descriptions bordered size="small" column={1} style={{ maxWidth: 720, marginBottom: 16 }}>
         {desc.matched ? (
           <>
-            <Descriptions.Item label="所属菜单">{desc.menu}</Descriptions.Item>
-            <Descriptions.Item label="所在页面">{desc.page}</Descriptions.Item>
-            <Descriptions.Item label="配置项"><b>{desc.item}</b></Descriptions.Item>
-            <Descriptions.Item label="操作类型">{desc.verb}</Descriptions.Item>
+            <Descriptions.Item label={t('auditEvent.admin.menu')}>{desc.menu}</Descriptions.Item>
+            <Descriptions.Item label={t('auditEvent.admin.page')}>{desc.page}</Descriptions.Item>
+            <Descriptions.Item label={t('auditEvent.admin.item')}><b>{desc.item}</b></Descriptions.Item>
+            <Descriptions.Item label={t('auditEvent.admin.verb')}>{desc.verb}</Descriptions.Item>
           </>
         ) : (
-          <Descriptions.Item label="原始操作"><span style={MONO}>{desc.raw}</span></Descriptions.Item>
+          <Descriptions.Item label={t('auditEvent.admin.raw')}><span style={MONO}>{desc.raw}</span></Descriptions.Item>
         )}
-        <Descriptions.Item label="操作对象"><span style={MONO}>{target}</span></Descriptions.Item>
-        <Descriptions.Item label="变更内容"><span style={LONG_TEXT}>{change}</span></Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.target')}><span style={MONO}>{target}</span></Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.change')}><span style={LONG_TEXT}>{change}</span></Descriptions.Item>
       </Descriptions>
 
-      <h4 style={sectionTitle}><span style={bar} />执行信息</h4>
+      <h4 style={sectionTitle}><span style={bar} />{t('auditEvent.admin.sectionExecution')}</h4>
       <Descriptions bordered size="small" column={1} style={{ maxWidth: 720 }}>
-        <Descriptions.Item label="操作者">{operator}</Descriptions.Item>
-        <Descriptions.Item label="客户端 IP"><span style={MONO}>{clientIp}</span></Descriptions.Item>
-        <Descriptions.Item label="操作时间"><span style={MONO}>{opTime}</span></Descriptions.Item>
-        <Descriptions.Item label="结果"><Tag color={res.ok ? 'green' : 'red'}>{res.label}</Tag></Descriptions.Item>
-        <Descriptions.Item label="结果码">
+        <Descriptions.Item label={t('auditEvent.admin.operator')}>{operator}</Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.clientIp')}><span style={MONO}>{clientIp}</span></Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.opTime')}><span style={MONO}>{opTime}</span></Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.result')}><Tag color={res.ok ? 'green' : 'red'}>{res.label}</Tag></Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.resultCode')}>
           {res.noted
             ? <span>{res.code}（{res.reason}）</span>
             : <span style={MONO}>{res.code}{res.reason ? ` · ${res.reason}` : ''}</span>}
         </Descriptions.Item>
-        <Descriptions.Item label="记录来源">{sourceLabel}</Descriptions.Item>
+        <Descriptions.Item label={t('auditEvent.admin.source')}>{sourceLabel}</Descriptions.Item>
       </Descriptions>
 
       <details style={{ marginTop: 12 }}>
         <summary style={{ cursor: 'pointer', color: '#1677ff', fontSize: 12 }}>
-          技术信息（排障用）
+          {t('auditEvent.admin.technicalInfo')}
         </summary>
         <Descriptions bordered size="small" column={1} style={{ maxWidth: 720, marginTop: 8 }}>
-          <Descriptions.Item label="请求方法"><span style={MONO}>{method}</span></Descriptions.Item>
-          <Descriptions.Item label="请求路径"><span style={MONO}>{path}</span></Descriptions.Item>
-          <Descriptions.Item label="事件 ID"><span style={MONO}>{eventId}</span></Descriptions.Item>
-          <Descriptions.Item label="内部记录标识"><span style={MONO}>{(r && r.source) || '-'}</span></Descriptions.Item>
+          <Descriptions.Item label={t('auditEvent.admin.method')}><span style={MONO}>{method}</span></Descriptions.Item>
+          <Descriptions.Item label={t('auditEvent.admin.path')}><span style={MONO}>{path}</span></Descriptions.Item>
+          <Descriptions.Item label={t('auditEvent.admin.eventId')}><span style={MONO}>{eventId}</span></Descriptions.Item>
+          <Descriptions.Item label={t('auditEvent.admin.internalId')}><span style={MONO}>{(r && r.source) || '-'}</span></Descriptions.Item>
         </Descriptions>
       </details>
     </div>

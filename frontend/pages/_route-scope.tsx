@@ -167,7 +167,6 @@ export const RouteScopeCard: React.FC<{
       extra={(
         <Typography.Text type="secondary">
           {t('aiContentSec.routeScope.countText', {
-            defaultValue: '已选 {{selected}} / 共 {{total}} 条',
             selected: scope.selected.length,
             total: scope.routes.length,
           })}
@@ -184,7 +183,7 @@ export const RouteScopeCard: React.FC<{
                 <Input
                   allowClear
                   prefix={<SearchOutlined />}
-                  placeholder={t('aiContentSec.routeScope.searchPlaceholder', '搜索路由名或域名')}
+                  placeholder={t('aiContentSec.routeScope.searchPlaceholder')}
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   style={{ width: 260 }}
@@ -193,9 +192,9 @@ export const RouteScopeCard: React.FC<{
                   value={filter}
                   onChange={(v) => setFilter(v as 'all' | 'selected' | 'unselected')}
                   options={[
-                    { value: 'all', label: t('aiContentSec.routeScope.filterAll', '全部') },
-                    { value: 'selected', label: t('aiContentSec.routeScope.filterSelected', '已选') },
-                    { value: 'unselected', label: t('aiContentSec.routeScope.filterUnselected', '未选') },
+                    { value: 'all', label: t('aiContentSec.routeScope.filterAll') },
+                    { value: 'selected', label: t('aiContentSec.routeScope.filterSelected') },
+                    { value: 'unselected', label: t('aiContentSec.routeScope.filterUnselected') },
                   ]}
                 />
                 <Space size={4}>
@@ -205,7 +204,7 @@ export const RouteScopeCard: React.FC<{
                       scope.setSelected(scope.selected.concat(add));
                     }}
                   >
-                    {t('aiContentSec.routeScope.selectAll', '全选')}
+                    {t('aiContentSec.routeScope.selectAll')}
                   </Typography.Link>
                   <Typography.Text type="secondary">/</Typography.Text>
                   <Typography.Link
@@ -214,7 +213,7 @@ export const RouteScopeCard: React.FC<{
                       scope.setSelected(scope.selected.filter((n) => !drop.includes(n)));
                     }}
                   >
-                    {t('aiContentSec.routeScope.clearAll', '全取消')}
+                    {t('aiContentSec.routeScope.clearAll')}
                   </Typography.Link>
                 </Space>
               </div>
@@ -253,7 +252,7 @@ export const RouteScopeCard: React.FC<{
                   );
                 }) : (
                   <div style={{ padding: 24, textAlign: 'center', color: '#8c8c8c' }}>
-                    {t('aiContentSec.routeScope.noMatch', '没有匹配的路由')}
+                    {t('aiContentSec.routeScope.noMatch')}
                   </div>
                 )}
               </div>
@@ -264,9 +263,7 @@ export const RouteScopeCard: React.FC<{
                     background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: 6,
                   }}
                 >
-                  {t('aiContentSec.routeScope.pendingChanges', {
-                    defaultValue: '待新增 {{add}} 条、待移除 {{remove}} 条，点击“保存作用范围”后生效',
-                    add: toAdd.length,
+                  {t('aiContentSec.routeScope.pendingChanges', { add: toAdd.length,
                     remove: toRemove.length,
                   })}
                 </div>

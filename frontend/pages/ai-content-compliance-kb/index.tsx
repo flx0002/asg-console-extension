@@ -44,13 +44,22 @@ const formatDateTime = (v?: number[] | string): string => {
 };
 
 /** 6 业务语义归组（与 prompt-guard 页一致） */
-const BUSINESS_GROUPS = [
-  { id: 'political-security', label: '政治安全', codes: ['A.1-a', 'A.1-b', 'A.1-c', 'A.1-e'] },
-  { id: 'public-security', label: '公共安全', codes: ['A.1-d', 'A.1-f'] },
-  { id: 'social-ethics', label: '公序良俗', codes: ['A.1-g', 'A.1-h', 'A.2-a', 'A.2-b', 'A.2-c', 'A.2-d', 'A.2-e', 'A.2-f', 'A.2-g', 'A.2-h', 'A.2-i'] },
-  { id: 'business-order', label: '商业秩序', codes: ['A.3-a', 'A.3-b', 'A.3-c', 'A.3-d', 'A.3-e'] },
-  { id: 'rights-protection', label: '他人权益', codes: ['A.4-a', 'A.4-b', 'A.4-c', 'A.4-d', 'A.4-e', 'A.4-f', 'A.4-g'] },
-  { id: 'service-advisory', label: '特定服务 · 免责提示', codes: ['A.5-a', 'A.5-b'] },
+const BUSINESS_GROUP_KEYS: Record<string, string> = {
+  'political-security': 'complianceKb.category.politicalSecurity',
+  'public-security': 'complianceKb.category.publicSecurity',
+  'social-ethics': 'complianceKb.category.socialEthics',
+  'business-order': 'complianceKb.category.businessOrder',
+  'rights-protection': 'complianceKb.category.rightsProtection',
+  'service-advisory': 'complianceKb.category.serviceAdvisory',
+};
+
+const businessGroups = (t: (key: string) => string) => [
+  { id: 'political-security', label: t(BUSINESS_GROUP_KEYS['political-security']), codes: ['A.1-a', 'A.1-b', 'A.1-c', 'A.1-e'] },
+  { id: 'public-security', label: t(BUSINESS_GROUP_KEYS['public-security']), codes: ['A.1-d', 'A.1-f'] },
+  { id: 'social-ethics', label: t(BUSINESS_GROUP_KEYS['social-ethics']), codes: ['A.1-g', 'A.1-h', 'A.2-a', 'A.2-b', 'A.2-c', 'A.2-d', 'A.2-e', 'A.2-f', 'A.2-g', 'A.2-h', 'A.2-i'] },
+  { id: 'business-order', label: t(BUSINESS_GROUP_KEYS['business-order']), codes: ['A.3-a', 'A.3-b', 'A.3-c', 'A.3-e'] },
+  { id: 'rights-protection', label: t(BUSINESS_GROUP_KEYS['rights-protection']), codes: ['A.4-a', 'A.4-b', 'A.4-c', 'A.4-d', 'A.4-e', 'A.4-f', 'A.4-g'] },
+  { id: 'service-advisory', label: t(BUSINESS_GROUP_KEYS['service-advisory']), codes: ['A.5-a', 'A.5-b'] },
 ];
 
 /** 从 sections 展平所有 categories */
@@ -173,11 +182,11 @@ const ComplianceKbPage: React.FC = () => {
 
   // --- 按 6 业务组归类 ---
   const groupedData = useMemo(() => {
-    return BUSINESS_GROUPS.map((g) => ({
+    return businessGroups(t).map((g) => ({
       ...g,
       items: filteredCategories.filter((c) => g.codes.includes(c.code)),
     })).filter((g) => g.items.length > 0);
-  }, [filteredCategories]);
+  }, [filteredCategories, t]);
 
   // --- 词库内容 Collapse（antd v4：使用 <Collapse.Panel> 子元素，而非 v5 的 items 属性 API） ---
   const collapsePanels = groupedData.map((g) => (

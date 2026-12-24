@@ -9,6 +9,8 @@
  * datasource uid 不硬编码：重装后 Grafana 会重新分配 uid，按 name=Prometheus 动态解析。
  */
 
+import i18n from '@/i18n';
+
 const GRAFANA_PROXY = '/grafana/api/datasources';
 
 let cachedPromUid: string | null = null;
@@ -22,14 +24,14 @@ async function resolvePromUid(): Promise<string> {
   if (uidPromise) return uidPromise;
   uidPromise = fetch(GRAFANA_PROXY, { credentials: 'same-origin' })
     .then((resp) => {
-      if (!resp.ok) throw new Error(`加载 Grafana 数据源失败: HTTP ${resp.status}`);
+      if (!resp.ok) throw new Error(i18n.t('errors.loadGrafanaDatasources', { status: resp.status }));
       return resp.json();
     })
     .then((list: any[]) => {
       const ds = (list || []).find(
         (d) => d && (d.name === 'Prometheus' || d.type === 'prometheus'),
       );
-      if (!ds || !ds.uid) throw new Error('未找到 Prometheus 数据源');
+      if (!ds || !ds.uid) throw new Error(i18n.t('errors.promDatasourceNotFound'));
       cachedPromUid = ds.uid;
       return ds.uid;
     })
@@ -60,10 +62,10 @@ export async function queryProm(expr: string, signal?: AbortSignal): Promise<Met
     credentials: 'same-origin',
     signal,
   });
-  if (!resp.ok) throw new Error(`PromQL 查询失败: HTTP ${resp.status}`);
+  if (!resp.ok) throw new Error(i18n.t('errors.promQueryFailed', { status: resp.status }));
   const body = await resp.json();
   if (body.status !== 'success') {
-    throw new Error(body.error || 'PromQL 查询返回失败');
+    throw new Error(body.error || i18n.t('errors.promQueryReturnFailed'));
   }
   const results = (body.data && body.data.result) || [];
   return results.map((item: any) => {
@@ -81,7 +83,7 @@ export async function queryProm(expr: string, signal?: AbortSignal): Promise<Met
         .filter((k) => k !== '__name__')
         .map((k) => `${k}=${metric[k]}`)
         .join(', ') ||
-      '值';
+      i18n.t('errors.seriesFallbackValue');
     const values =
       item.value && Array.isArray(item.value)
         ? [item.value]
@@ -115,10 +117,10 @@ export async function queryPromRange(
     credentials: 'same-origin',
     signal,
   });
-  if (!resp.ok) throw new Error(`PromQL 范围查询失败: HTTP ${resp.status}`);
+  if (!resp.ok) throw new Error(i18n.t('errors.promRangeQueryFailed', { status: resp.status }));
   const body = await resp.json();
   if (body.status !== 'success') {
-    throw new Error(body.error || 'PromQL 范围查询返回失败');
+    throw new Error(body.error || i18n.t('errors.promRangeReturnFailed'));
   }
   const results = (body.data && body.data.result) || [];
   return results.map((item: any) => {
@@ -133,7 +135,7 @@ export async function queryPromRange(
         .filter((k) => k !== '__name__')
         .map((k) => `${k}=${metric[k]}`)
         .join(', ') ||
-      '值';
+      i18n.t('errors.seriesFallbackValue');
     return {
       name,
       points: (item.values || []).map((v: any[]) => ({

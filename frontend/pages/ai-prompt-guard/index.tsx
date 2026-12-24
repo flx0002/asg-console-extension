@@ -174,7 +174,7 @@ const AiPromptGuardPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}提示注入防护`);
+      await auditPut(params, t('auditAction.togglePromptGuard', { state: checked ? t('auditAction.on') : t('auditAction.off') }));
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -197,7 +197,7 @@ const AiPromptGuardPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, `保存提示注入防护配置（拒绝规则 ${form.denyRules.length} 条、放行规则 ${form.allowRules.length} 条）`);
+      await auditPut(params, t('auditAction.savePromptGuardWithCounts', { deny: form.denyRules.length, allow: form.allowRules.length }));
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];
@@ -224,7 +224,7 @@ const AiPromptGuardPage: React.FC = () => {
   };
   const commitRuleModal = () => {
     const { kind, idx, item } = ruleModal;
-    if (!item.name || !item.regex) { message.warning(t('aiContentSec.requiredFields', '名称与表达式必填')); return; }
+    if (!item.name || !item.regex) { message.warning(t('aiContentSec.requiredFields')); return; }
     const key = kind === 'deny' ? 'denyRules' : 'allowRules';
     const list = [...form[key]];
     if (idx === -1) list.push(item); else list[idx] = item;
@@ -237,24 +237,24 @@ const AiPromptGuardPage: React.FC = () => {
   };
 
   const renderRuleColumns = (kind: 'deny' | 'allow') => [
-    { title: t('aiContentSec.promptGuard.ruleName', '规则名称'), dataIndex: 'name', key: 'name' },
-    { title: t('aiContentSec.promptGuard.rulePattern', '匹配表达式'), dataIndex: 'regex', key: 'regex', ellipsis: true },
+    { title: t('aiContentSec.promptGuard.ruleName'), dataIndex: 'name', key: 'name' },
+    { title: t('aiContentSec.promptGuard.rulePattern'), dataIndex: 'regex', key: 'regex', ellipsis: true },
     {
-      title: t('aiContentSec.promptGuard.matchType', '匹配方式'),
+      title: t('aiContentSec.promptGuard.matchType'),
       dataIndex: 'matchType',
       key: 'matchType',
       width: 120,
       render: (v: string) => <Tag>{v}</Tag>,
     },
     {
-      title: t('aiContentSec.operation', '操作'),
+      title: t('aiContentSec.operation'),
       key: 'op',
       width: 160,
       render: (_: any, __: RuleItem, idx: number) => (
         <Space>
-          <a onClick={() => openRuleModal(kind, idx)}>{t('aiContentSec.edit', '编辑')}</a>
-          <Popconfirm title={t('aiContentSec.deleteConfirm', '确认删除？')} onConfirm={() => deleteRule(kind, idx)}>
-            <a style={{ color: '#ff4d4f' }}>{t('aiContentSec.delete', '删除')}</a>
+          <a onClick={() => openRuleModal(kind, idx)}>{t('aiContentSec.edit')}</a>
+          <Popconfirm title={t('aiContentSec.deleteConfirm')} onConfirm={() => deleteRule(kind, idx)}>
+            <a style={{ color: '#ff4d4f' }}>{t('aiContentSec.delete')}</a>
           </Popconfirm>
         </Space>
       ),
@@ -265,7 +265,7 @@ const AiPromptGuardPage: React.FC = () => {
     <div style={{ padding: '0 0 24px' }}>
       {/* Zone 1: Plugin Status */}
       <Card
-        title={t('aiContentSec.pluginStatus', '插件状态')}
+        title={t('aiContentSec.pluginStatus')}
         style={{ marginBottom: 16 }}
         loading={loading}
       >
@@ -273,14 +273,14 @@ const AiPromptGuardPage: React.FC = () => {
           <Switch
             checked={enabled}
             onChange={handleToggle}
-            checkedChildren={t('aiContentSec.on', '开')}
-            unCheckedChildren={t('aiContentSec.off', '关')}
+            checkedChildren={t('aiContentSec.on')}
+            unCheckedChildren={t('aiContentSec.off')}
           />
           <Tag color={enabled ? 'green' : 'default'}>
-            {enabled ? t('aiContentSec.enabled', '已启用') : t('aiContentSec.disabled', '已停用')}
+            {enabled ? t('aiContentSec.enabled') : t('aiContentSec.disabled')}
           </Tag>
           <Typography.Text type="secondary">
-            {t('aiContentSec.routeScope.summary', { count: scope.bound.length, defaultValue: `已绑定 ${scope.bound.length} 条路由` })}
+            {t('aiContentSec.routeScope.summary', { count: scope.bound.length })}
           </Typography.Text>
         </Space>
         <GlobalSwitchHint />
@@ -290,46 +290,46 @@ const AiPromptGuardPage: React.FC = () => {
       <RouteScopeCard scope={scope} getRawConfig={buildRawConfig} />
 
       {/* Zone 3: 配置项（无 Alert 说明；检测方向 + 命中处置） */}
-      <Card title={t('aiContentSec.promptGuard.policy', '配置项')} style={{ marginBottom: 16 }}>
+      <Card title={t('aiContentSec.promptGuard.policy')} style={{ marginBottom: 16 }}>
         <div style={{ maxWidth: 720 }}>
           {/* §3.1 请求方向检测 */}
           <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 500 }}>{t('aiContentSec.requestDetect', '请求方向检测')}</span>
+            <span style={{ fontWeight: 500 }}>{t('aiContentSec.requestDetect')}</span>
             <Switch
               checked={form.checkRequest}
               onChange={(v) => updateField('checkRequest', v)}
-              checkedChildren={t('aiContentSec.on', '开')}
-              unCheckedChildren={t('aiContentSec.off', '关')}
+              checkedChildren={t('aiContentSec.on')}
+              unCheckedChildren={t('aiContentSec.off')}
             />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('aiContentSec.requestDetectHint', '对进入网关的用户 prompt 做匹配')}
+              {t('aiContentSec.requestDetectHint')}
             </Typography.Text>
           </div>
 
           {/* §3.2 响应方向检测 */}
           <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 500 }}>{t('aiContentSec.responseDetect', '响应方向检测')}</span>
+            <span style={{ fontWeight: 500 }}>{t('aiContentSec.responseDetect')}</span>
             <Switch
               checked={form.checkResponse}
               onChange={(v) => updateField('checkResponse', v)}
-              checkedChildren={t('aiContentSec.on', '开')}
-              unCheckedChildren={t('aiContentSec.off', '关')}
+              checkedChildren={t('aiContentSec.on')}
+              unCheckedChildren={t('aiContentSec.off')}
             />
-            <Tooltip title={t('aiContentSec.responseDetectHint', '对上游模型返回内容进行护栏复检')}>
-              <Typography.Text type="warning" style={{ fontSize: 12 }}>建议开启</Typography.Text>
+            <Tooltip title={t('aiContentSec.responseDetectHint')}>
+              <Typography.Text type="warning" style={{ fontSize: 12 }}>{t('aiContentSec.promptGuard.recommendEnable')}</Typography.Text>
             </Tooltip>
           </div>
 
           {/* §3.3 命中处置（默认黑名单运行，配置命中后拦截 / 仅检测） */}
           <div style={{ marginBottom: 8 }}>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.promptGuard.hitAction', '命中处置')}</div>
+            <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('aiContentSec.promptGuard.hitAction')}</div>
             <Radio.Group value={form.detectMode} onChange={(e) => updateField('detectMode', e.target.value)}>
-              <Radio value="deny">{t('aiContentSec.promptGuard.blockMode', '拦截模式（命中即拦截）')}</Radio>
-              <Radio value="monitor">{t('aiContentSec.promptGuard.detectMode', '检测模式（仅告警，不拦截）')}</Radio>
+              <Radio value="deny">{t('aiContentSec.promptGuard.blockMode')}</Radio>
+              <Radio value="monitor">{t('aiContentSec.promptGuard.detectMode')}</Radio>
             </Radio.Group>
             {form.detectMode === 'monitor' && (
               <div style={{ color: '#999', fontSize: 12, marginTop: 4 }}>
-                {t('aiContentSec.promptGuard.detectModeHint', '检测模式：命中规则（含内置词库）仅记入安全事件审计，不拦截流量')}
+                {t('aiContentSec.promptGuard.detectModeHint')}
               </div>
             )}
           </div>
@@ -338,16 +338,16 @@ const AiPromptGuardPage: React.FC = () => {
 
       {/* Zone 4: 白名单规则（allowRules，优先级最高：命中即放行，不进入黑名单规则/词库） */}
       <Card
-        title={t('aiContentSec.promptGuard.allowRules', '白名单规则')}
+        title={t('aiContentSec.promptGuard.allowRules')}
         style={{ marginBottom: 16 }}
         extra={(
           <Button type="primary" size="small" onClick={() => openRuleModal('allow', -1)}>
-            {t('aiContentSec.add', '新增规则')}
+            {t('aiContentSec.add')}
           </Button>
         )}
       >
         <Typography.Paragraph type="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
-          {t('aiContentSec.promptGuard.allowRulesHint', '白名单为放行例外，命中即直接放行，优先级高于黑名单规则与内置词库。')}
+          {t('aiContentSec.promptGuard.allowRulesHint')}
         </Typography.Paragraph>
         <Table
           rowKey={(r, i) => `${r.name}-${i}`}
@@ -355,29 +355,29 @@ const AiPromptGuardPage: React.FC = () => {
           columns={renderRuleColumns('allow') as any}
           size="small"
           pagination={false}
-          locale={{ emptyText: t('aiContentSec.promptGuard.allowRulesEmpty', '暂无白名单规则') }}
+          locale={{ emptyText: t('aiContentSec.promptGuard.allowRulesEmpty') }}
         />
       </Card>
 
       {/* Zone 4.5: 黑名单规则（denyRules，默认运行方式；内置词库简要说明 + 用户自定义拒绝规则） */}
       <Card
-        title={t('aiContentSec.promptGuard.blacklist', '黑名单规则')}
+        title={t('aiContentSec.promptGuard.blacklist')}
         style={{ marginBottom: 16 }}
         extra={(
           <Button type="primary" size="small" onClick={() => openRuleModal('deny', -1)}>
-            {t('aiContentSec.add', '新增规则')}
+            {t('aiContentSec.add')}
           </Button>
         )}
       >
         <Typography.Paragraph type="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
-          {t('aiContentSec.promptGuard.blacklistHint', '命中规则（含内置内容合规词库）即按上方「命中处置」拦截或仅告警。')}
+          {t('aiContentSec.promptGuard.blacklistHint')}
           <Button
             type="link"
             size="small"
             style={{ padding: '0 4px' }}
             onClick={() => window.location.assign('/ai-content-compliance-kb')}
           >
-            {t('aiContentSec.promptGuard.lexicon.goto', '前往内容合规词库')}
+            {t('aiContentSec.promptGuard.lexicon.goto')}
           </Button>
         </Typography.Paragraph>
 
@@ -391,7 +391,7 @@ const AiPromptGuardPage: React.FC = () => {
       </Card>
 
       {/* Zone 5: 拒绝响应文案 */}
-      <Card title={t('aiContentSec.rejectMessage', '拒绝响应文案')} style={{ marginBottom: 16 }}>
+      <Card title={t('aiContentSec.rejectMessage')} style={{ marginBottom: 16 }}>
         <div style={{ maxWidth: 720 }}>
           <Input
             value={form.rejectMessage}
@@ -403,31 +403,31 @@ const AiPromptGuardPage: React.FC = () => {
 
       {/* Zone 7: 保存动作 */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button type="primary" onClick={handleSave}>{t('aiContentSec.saveConfig', '保存配置')}</Button>
-        <Button onClick={handleReset}>{t('aiContentSec.resetConfig', '重置')}</Button>
+        <Button type="primary" onClick={handleSave}>{t('aiContentSec.saveConfig')}</Button>
+        <Button onClick={handleReset}>{t('aiContentSec.resetConfig')}</Button>
       </div>
 
       {/* Rule edit modal */}
       <Modal
         open={ruleModal.open}
         title={ruleModal.kind === 'deny'
-          ? t('aiContentSec.promptGuard.blacklist', '黑名单规则')
-          : t('aiContentSec.promptGuard.allowRules', '白名单规则')}
+          ? t('aiContentSec.promptGuard.blacklist')
+          : t('aiContentSec.promptGuard.allowRules')}
         onOk={commitRuleModal}
         onCancel={() => setRuleModal({ ...ruleModal, open: false })}
-        okText={t('aiContentSec.saveConfig', '保存')}
-        cancelText={t('aiContentSec.cancel', '取消')}
+        okText={t('aiContentSec.saveConfig')}
+        cancelText={t('aiContentSec.cancel')}
       >
         <div style={{ marginBottom: 12 }}>
-          <div style={{ marginBottom: 6 }}>{t('aiContentSec.promptGuard.ruleName', '规则名称')}</div>
+          <div style={{ marginBottom: 6 }}>{t('aiContentSec.promptGuard.ruleName')}</div>
           <Input value={ruleModal.item.name} onChange={(e) => setRuleModal({ ...ruleModal, item: { ...ruleModal.item, name: e.target.value } })} />
         </div>
         <div style={{ marginBottom: 12 }}>
-          <div style={{ marginBottom: 6 }}>{t('aiContentSec.promptGuard.rulePattern', '匹配表达式')}</div>
+          <div style={{ marginBottom: 6 }}>{t('aiContentSec.promptGuard.rulePattern')}</div>
           <Input.TextArea rows={3} value={ruleModal.item.regex} onChange={(e) => setRuleModal({ ...ruleModal, item: { ...ruleModal.item, regex: e.target.value } })} />
         </div>
         <div>
-          <div style={{ marginBottom: 6 }}>{t('aiContentSec.promptGuard.matchType', '匹配方式')}</div>
+          <div style={{ marginBottom: 6 }}>{t('aiContentSec.promptGuard.matchType')}</div>
           <Radio.Group value={ruleModal.item.matchType} onChange={(e) => setRuleModal({ ...ruleModal, item: { ...ruleModal.item, matchType: e.target.value } })}>
             <Radio value="regex">regex</Radio>
             <Radio value="contains">contains</Radio>

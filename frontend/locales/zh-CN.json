@@ -36,7 +36,22 @@
     "aiComplianceKb": "内容合规词库",
     "aiShadowConfig": "影子AI配置",
     "aiShadowEvents": "影子AI事件",
-    "accessLogs": "会话日志"
+    "accessLogs": "会话日志",
+    "aiServiceManagement": "AI网关管理",
+    "serviceSources": "服务来源",
+    "domainManagement": "域名管理",
+    "consumerManagement": "消费者管理",
+    "pluginManagement": "插件配置",
+    "routeConfig": "路由配置",
+    "certManagement": "证书管理",
+    "systemSettings": "系统设置",
+    "serviceList": "服务列表",
+    "mcpManagement": "MCP管理",
+    "complianceLexicon": "内容合规词库",
+    "auditLogs": "审计日志",
+    "aiRouteManagement": "AI路由管理",
+    "llmProviderManagement": "AI服务提供者管理",
+    "adminOperationAudit": "系统操作审计"
   },
   "adminOperationAudit": {
     "title": "系统操作审计",
@@ -341,7 +356,6 @@
     "tabCapture": "旁路采集",
     "captureSvcCapturing": "采集中",
     "captureSvcIdle": "待机",
-    "captureSvcPortCount": "{{count}} 个网口",
     "captureSvcNone": "未分配采集口",
     "captureRedetect": "重新探测",
     "captureRedetectToast": "已重新探测网口",
@@ -493,7 +507,9 @@
     "diagStatic4": "域名白名单：白名单里的域名不再产生事件，测试时请换一个不在名单里的域名。",
     "diagStatic5": "旁路流量：需要镜像口并点过「保存并下发」；总开关关闭时这里也会自动暂停。",
     "diagFooter": "以上都确认过仍没有数据，再看页面顶部有没有「指标不可用 / 加载失败」的提示——空表不代表没有事件。",
-    "captureOptionalTag": "可选"
+    "captureOptionalTag": "可选",
+    "captureSvcPortCount_one": "{{count}} 个网口",
+    "captureSvcPortCount_other": "{{count}} 个网口"
   },
   "agentGuard": {
     "pluginDesc": "智能体执行链安全防护：Session关联、风险累积、限流配额、审计日志",
@@ -557,7 +573,9 @@
     "events": "事件",
     "passed": "放行",
     "refresh": "刷新",
-    "noLogData": "暂无审计日志数据"
+    "noLogData": "暂无审计日志数据",
+    "createdAt": "创建时间",
+    "lastActiveTime": "最后活跃时间"
   },
   "auditChain": {
     "title": "全链路审计",
@@ -636,7 +654,8 @@
     "loading": "加载中...",
     "refresh": "刷新",
     "search": "查询",
-    "total": "共"
+    "total": "共",
+    "alerted": "仅告警"
   },
   "behaviorAnalysis": {
     "title": "行为分析",
@@ -828,11 +847,15 @@
       "blocked": "阻断",
       "groupNode": "折叠组",
       "groupNodeCount": "{{count}} 个同名调用已折叠",
+      "groupNodeItems": "{{count}} 个节点",
       "expandGroup": "展开折叠组",
       "noGraph": "请输入 Session ID 加载图谱",
       "loadFailed": "图谱加载失败",
       "bigGraphTip": "节点数超过阈值，已启用骨架渲染。点击折叠组节点可按需展开。",
-      "minimap": "缩略图"
+      "minimap": "缩略图",
+      "step": "步骤: {{step}}",
+      "tool": "工具: {{tool}}",
+      "risk": "风险分: {{risk}}"
     }
   },
   "aiContentSec": {
@@ -876,7 +899,8 @@
       "filterSelected": "已选",
       "filterUnselected": "未选",
       "noMatch": "没有匹配的路由",
-      "pendingChanges": "待新增 {{add}} 条、待移除 {{remove}} 条，点击“保存作用范围”后生效"
+      "pendingChanges": "待新增 {{add}} 条、待移除 {{remove}} 条，点击“保存作用范围”后生效",
+      "countText": "已选 {{selected}} / 共 {{total}} 条"
     },
     "securityGuard": {
       "detectMode": "检测引擎",
@@ -999,7 +1023,8 @@
         "enabledCategories": "已启用类别",
         "patterns": "词条总数",
         "coverage": "整体启用率",
-        "footnote": "本页展示 ai-prompt-guard Wasm 内置加载的内容合规词库映射，命中处置在网关数据面完成，词库更新与版本回滚请前往「内容合规词库」页面（受产品授权位控制）。词库范围对齐 GB/T 45654—2025 附录 A 31 类（详见标准原文）。"
+        "footnote": "本页展示 ai-prompt-guard Wasm 内置加载的内容合规词库映射，命中处置在网关数据面完成，词库更新与版本回滚请前往「内容合规词库」页面（受产品授权位控制）。词库范围对齐 GB/T 45654—2025 附录 A 31 类（详见标准原文）。",
+        "goto": "前往内容合规词库"
       },
       "hitAction": "命中处置",
       "blockMode": "拦截模式（命中即拦截）",
@@ -1007,7 +1032,9 @@
       "blacklist": "黑名单规则",
       "blacklistHint": "命中规则（含内置内容合规词库）即按上方「命中处置」拦截或仅告警。",
       "allowRulesHint": "白名单为放行例外，命中即直接放行，优先级高于黑名单规则与内置词库。",
-      "allowRulesEmpty": "暂无白名单规则"
+      "allowRulesEmpty": "暂无白名单规则",
+      "rulePattern": "匹配表达式",
+      "recommendEnable": "建议开启"
     },
     "keywordFilter": {
       "requestFilter": "请求体关键词过滤",
@@ -1147,9 +1174,44 @@
         "sourceIp": "源 IP",
         "action": "处置结果",
         "session": "会话 ID"
+      },
+      "filter": {
+        "allPlugins": "全部插件",
+        "promptGuard": "提示注入防护 / 合规防护",
+        "keyword": "关键词过滤",
+        "pii": "PII 防护",
+        "shadowAi": "影子 AI",
+        "allDirection": "全部方向",
+        "request": "请求方向 (inbound)",
+        "response": "响应方向 (outbound)",
+        "allAction": "全部处置",
+        "blocked": "已拦截",
+        "alerted": "仅告警",
+        "passed": "放行"
+      },
+      "tag": {
+        "request": "请求",
+        "response": "响应",
+        "blocked": "拦截",
+        "alerted": "告警",
+        "passed": "放行"
+      },
+      "kpi": {
+        "total": "事件总量",
+        "inbound": "请求方向命中",
+        "outbound": "响应方向命中"
       }
     },
-    "responseDetectHint": "开启后可对上游模型返回内容进行护栏复检"
+    "responseDetectHint": "开启后可对上游模型返回内容进行护栏复检",
+    "add": "新增规则",
+    "confirm": "确定",
+    "delete": "删除",
+    "deleteConfirm": "确认删除？",
+    "edit": "编辑",
+    "exportSuccess": "已导出 CSV",
+    "operation": "操作",
+    "requestDetectHint": "对进入网关的用户 prompt 做匹配",
+    "requiredFields": "名称与表达式必填"
   },
   "asgTopbar.backupRestore": "备份与恢复",
   "asgTopbar.languageSwitch": "切换中英文",
@@ -1313,6 +1375,24 @@
       "passed": "放行",
       "inbound": "请求方向命中",
       "outbound": "响应方向命中"
+    },
+    "filter": {
+      "allBusiness": "全部业务",
+      "allDirection": "全部方向",
+      "request": "请求方向",
+      "response": "响应方向",
+      "allAction": "全部处置",
+      "blocked": "已拦截",
+      "alerted": "仅告警",
+      "passed": "放行"
+    },
+    "business": {
+      "promptInjection": "提示注入",
+      "contentCompliance": "内容合规",
+      "piiLeak": "PII 泄露",
+      "dataMasking": "数据脱敏",
+      "wafAttack": "WAF 攻击",
+      "keywordFilter": "请求拦截"
     }
   },
   "complianceKb": {
@@ -1370,7 +1450,15 @@
     "colMode": "处置方式",
     "modeBlock": "拦截",
     "modeAdvisory": "免责注入",
-    "patternsUnit": "正则"
+    "patternsUnit": "正则",
+    "category": {
+      "politicalSecurity": "政治安全",
+      "publicSecurity": "公共安全",
+      "socialEthics": "公序良俗",
+      "businessOrder": "商业秩序",
+      "rightsProtection": "他人权益",
+      "serviceAdvisory": "特定服务 · 免责提示"
+    }
   },
   "aiDataMasking": {
     "title": "数据脱敏防护",
@@ -1506,5 +1594,310 @@
     "server5xx": "服务端错误 (5xx)",
     "keywordPh": "全文关键字",
     "loadFailed": "加载会话日志失败"
+  },
+  "mcp": {
+    "form": {
+      "dbPortInvalid": "数据库端口必须为 1-65535 的整数",
+      "dbPortPlaceholder": "请输入数据库端口"
+    }
+  },
+  "plugins": {
+    "noPlugins": "暂无插件"
+  },
+  "route": {
+    "routeForm": {
+      "refreshDomains": "刷新域名",
+      "refreshServices": "刷新服务"
+    }
+  },
+  "aiDashboard": {
+    "refresh": {
+      "auto": "自动",
+      "off": "关闭",
+      "30s": "30 秒",
+      "1m": "1 分钟",
+      "5m": "5 分钟"
+    },
+    "queryFailed": "查询失败",
+    "noDataHint": "暂无数据：可能无流量、指标无样本或采集不可用",
+    "noData": "暂无数据",
+    "points": "{{count}} 点",
+    "tip": {
+      "perSecond5m": "最近 5 分钟每秒请求数",
+      "non5xx": "非 5xx 响应占比"
+    },
+    "wafEmpty": "当前环境未启用 WAF，暂无数据",
+    "label": {
+      "latency": "时延",
+      "requestLatency": "请求时延",
+      "rejections": "拒绝数",
+      "connections": "连接数",
+      "requestRate": "请求速率",
+      "inputToken": "输入 Token",
+      "outputToken": "输出 Token",
+      "memory": "内存",
+      "processed": "处理量",
+      "connectRate": "建连速率",
+      "bytesRate": "字节速率",
+      "firstTokenLatency": "首 Token 时延",
+      "processingDuration": "处理时长",
+      "providerCluster": "供应商集群",
+      "model": "模型",
+      "consumer": "Consumer",
+      "service": "Service",
+      "tokenCount": "Token 数"
+    },
+    "stat": {
+      "downstreamRate": "下游请求速率",
+      "downstreamSuccess": "下游请求成功率",
+      "rxBytesRate": "TCP 接收字节速率",
+      "upstreamRate": "上游请求速率",
+      "upstreamSuccess": "上游请求成功率",
+      "txBytesRate": "TCP 发送字节速率",
+      "inputTokenRate": "输入 Token 速率",
+      "outputTokenRate": "输出 Token 速率"
+    },
+    "trend": {
+      "downstreamLatency": "下游请求时延（P50）",
+      "upstreamLatency": "上游请求时延（P50）",
+      "cpuUsage": "CPU 使用率",
+      "memoryUsage": "内存使用量",
+      "downstreamQps": "下游 QPS（按响应类别）",
+      "upstreamQps": "上游 QPS（按响应类别）",
+      "wafVolume": "WAF 处理量",
+      "wafByPhase": "WAF 按阶段拒绝",
+      "wafByRule": "WAF 按规则拒绝",
+      "xdsConnectRate": "配置下发建连速率",
+      "xdsActive": "XDS 活跃连接数",
+      "xdsBytesRate": "XDS 请求字节速率",
+      "tokenRate": "Token 速率趋势",
+      "modelInputTokenRate": "各模型输入 Token 速率",
+      "modelOutputTokenRate": "各模型输出 Token 速率",
+      "modelFirstTokenLatency": "各模型首 Token 时延",
+      "modelServiceDuration": "各模型请求处理时长"
+    },
+    "top": {
+      "qps": "QPS 前 10",
+      "failed": "失败请求前 10",
+      "active": "活跃连接前 10",
+      "slowest": "响应时延前 10（最慢）",
+      "providerUsage": "供应商用量（Token）",
+      "modelUsage": "模型用量（Token）",
+      "consumerUsage": "消费者用量（Token）"
+    },
+    "title": {
+      "ai": "AI 监控面板",
+      "gateway": "网关监控面板"
+    },
+    "range": {
+      "1h": "近 1 小时",
+      "6h": "近 6 小时",
+      "24h": "近 24 小时"
+    },
+    "refreshTip": "自动刷新间隔（自动：1 小时范围每 1 分钟，6 小时范围每 5 分钟，24 小时范围每 10 分钟）",
+    "refreshNow": "立即刷新",
+    "section": {
+      "overview": "总体概览",
+      "overviewSub": "上下游请求速率、成功率、时延与字节收发速率",
+      "load": "负载",
+      "loadSub": "网关容器的 CPU 与内存",
+      "requestRate": "请求速率",
+      "requestRateSub": "按响应类别区分的上下游 QPS",
+      "waf": "WAF 防护",
+      "wafSub": "Web 应用防火墙拦截情况",
+      "xds": "配置下发（XDS）",
+      "xdsSub": "网关与配置中心的连接与流量",
+      "top": "服务排行",
+      "topSub": "按 QPS、失败请求、活跃连接、响应时延排序前 10",
+      "tokenRate": "Token 速率",
+      "tokenRateSub": "模型输入输出 Token 消耗速率",
+      "usageTop": "用量排行",
+      "usageTopSub": "按供应商集群、模型、消费者统计 Token 用量（近 1 小时）"
+    },
+    "subtitle": {
+      "ai": "通用网关指标 + Token 与模型用量",
+      "gateway": "请求、负载、请求速率、WAF、配置下发与服务排行"
+    },
+    "retentionHint": "数据源 Prometheus（留存 24 小时）· 最近刷新",
+    "wafDisabledAlert": "当前环境未启用 WAF，本组指标暂无数据；启用后会自动显示。"
+  },
+  "auditEvent": {
+    "code": {
+      "keywordFilterCustomBlocked": "自定义词库过滤命中，请求被拦截",
+      "piiGuardRegexHit": "命中规则[{{rule}}]，匹配方式={{method}}，命中片段={{matched}}；处理动作={{action}}"
+    },
+    "user": {
+      "untrustedAnonymous": "匿名用户"
+    },
+    "detail": {
+      "hitContent": "命中内容（输入原文）",
+      "reason": "判断原因",
+      "rule": "命中规则",
+      "ruleGroup": "规则组",
+      "matchMethod": "命中方式",
+      "matchedText": "命中片段",
+      "direction": "检测方向",
+      "detectMode": "检测模式",
+      "severity": "严重度",
+      "score": "置信度",
+      "action": "处置结果",
+      "description": "事件描述"
+    },
+    "status": {
+      "success": "成功",
+      "failed": "失败",
+      "businessReported": "业务上报，未记录结果码",
+      "unknown": "状态未知"
+    },
+    "admin": {
+      "sectionOperation": "操作信息",
+      "menu": "所属菜单",
+      "page": "所在页面",
+      "item": "配置项",
+      "verb": "操作类型",
+      "raw": "原始操作",
+      "target": "操作对象",
+      "change": "变更内容",
+      "sectionExecution": "执行信息",
+      "operator": "操作者",
+      "clientIp": "客户端 IP",
+      "opTime": "操作时间",
+      "result": "结果",
+      "resultCode": "结果码",
+      "source": "记录来源",
+      "method": "请求方法",
+      "path": "请求路径",
+      "eventId": "事件 ID",
+      "internalId": "内部记录标识",
+      "technicalInfo": "技术信息（排障用）",
+      "sourceShadowAi": "影子AI 配置（业务上报）",
+      "sourceConsole": "控制台请求",
+      "sourceIp": "来源 IP"
+    },
+    "reason": {
+      "unauthenticated": "未认证",
+      "forbidden": "无权限",
+      "notFound": "资源不存在",
+      "conflict": "资源冲突",
+      "tooManyRequests": "请求过于频繁",
+      "serverError": "服务异常",
+      "requestFailed": "请求失败"
+    }
+  },
+  "auditAction": {
+    "saveComplianceGuard": "保存合规防护配置",
+    "toggleComplianceGuard": "{{state}}合规防护",
+    "saveAgentGuardConfig": "保存AI智能体防护配置",
+    "toggleAgentGuardConfig": "{{state}}AI智能体防护配置",
+    "saveRequestBlock": "保存请求屏蔽配置",
+    "toggleRequestBlock": "{{state}}请求屏蔽",
+    "savePiiGuard": "保存个人信息保护配置",
+    "togglePiiGuard": "{{state}}个人信息保护",
+    "saveWaf": "保存WAF防护配置",
+    "toggleWaf": "{{state}}WAF防护",
+    "saveGlobalConfigTrustedProxies": "保存全局配置-可信代理网段",
+    "on": "开启",
+    "off": "关闭",
+    "savePromptGuard": "保存提示注入防护配置",
+    "savePromptGuardWithCounts": "保存提示注入防护配置（拒绝规则 {{deny}} 条、放行规则 {{allow}} 条）",
+    "togglePromptGuard": "{{state}}提示注入防护"
+  },
+  "errors": {
+    "loadGrafanaDatasources": "加载 Grafana 数据源失败: HTTP {{status}}",
+    "promDatasourceNotFound": "未找到 Prometheus 数据源",
+    "promQueryFailed": "PromQL 查询失败: HTTP {{status}}",
+    "promQueryReturnFailed": "PromQL 查询返回失败",
+    "promRangeQueryFailed": "PromQL 范围查询失败: HTTP {{status}}",
+    "promRangeReturnFailed": "PromQL 范围查询返回失败",
+    "operationFailed": "操作失败",
+    "seriesFallbackValue": "值"
+  },
+  "adminAction": {
+    "page": {
+      "routeAdmission": "路由准入",
+      "domainWhitelist": "域名白名单",
+      "bypassCapture": "旁路采集",
+      "configBackup": "配置备份与恢复",
+      "behaviorConfig": "行为分析配置"
+    },
+    "verb": {
+      "modify": "修改",
+      "create": "新建",
+      "delete": "删除",
+      "export": "导出",
+      "import": "导入",
+      "cleanup": "清理",
+      "authorize": "授权",
+      "save": "保存",
+      "batchUpdate": "批量更新",
+      "adjust": "调整",
+      "onlineUpdate": "在线更新",
+      "syncToGateway": "同步到网关",
+      "rollback": "回滚",
+      "handle": "处置",
+      "revoke": "取消授权",
+      "remove": "移除",
+      "toggle": "切换",
+      "offlineImport": "离线导入",
+      "unbind": "解除",
+      "rebuild": "重建",
+      "convert": "转换",
+      "execute": "执行",
+      "block": "阻断",
+      "autoAdjust": "自动调整"
+    },
+    "item": {
+      "consumer": "消费者",
+      "domain": "域名",
+      "shadowAiMasterSwitch": "影子AI 总开关",
+      "aiKb": "分类知识库",
+      "complianceLexicon": "合规词库",
+      "aiRoute": "AI 路由",
+      "aiProvider": "AI 服务提供者",
+      "wasmPlugin": "WASM 插件",
+      "route": "路由",
+      "proxyServer": "代理服务器",
+      "tlsCertificate": "TLS 证书",
+      "authorizedConsumers": "已授权消费者名单",
+      "detectMode": "检测模式",
+      "routeRunMode": "路由运行模式（监控 / 管控）",
+      "captureInterface": "采集 / 回注网口",
+      "principalList": "主体清单",
+      "isolationPolicy": "隔离策略",
+      "mcpConsumer": "MCP 消费者",
+      "mcpServer": "MCP 服务",
+      "sessionAuditLog": "会话审计日志",
+      "consumerAuthz": "消费者授权 / 阻断",
+      "consumerList": "消费者名单",
+      "authorizedDomains": "授权域名名单",
+      "dnsPolicy": "DNS 检测策略",
+      "licenseFile": "授权文件",
+      "onlineSetting": "在线更新设置",
+      "aiKbVersion": "分类知识库版本",
+      "complianceLexiconVersion": "合规词库版本",
+      "agentPrincipal": "智能体主体",
+      "principalInfo": "主体信息",
+      "sessionRecord": "会话记录",
+      "alert": "告警",
+      "profileBaseline": "画像基线",
+      "detectionConfig": "检测配置",
+      "swaggerToMcp": "Swagger 转 MCP 配置",
+      "adminAuditRecord": "系统操作审计记录",
+      "auditPolicy": "审计策略",
+      "expiredAuditRecords": "过期审计记录",
+      "configBackupRestore": "配置备份 / 恢复",
+      "configBackup": "配置备份",
+      "domainProtectionConfig": "域名防护配置",
+      "domainProtectionPlugin": "域名防护插件",
+      "serviceProtectionConfig": "服务防护配置",
+      "serviceProtectionPlugin": "服务防护插件",
+      "consumerControl": "消费者管控",
+      "routeScopePlugin": "路由作用域防护插件",
+      "pluginInstance": "防护插件实例",
+      "routeScopeConfig": "路由作用域防护配置",
+      "scopeRoutes": "作用路由",
+      "mode": "模式",
+      "plugin": "插件"
+    }
   }
 }

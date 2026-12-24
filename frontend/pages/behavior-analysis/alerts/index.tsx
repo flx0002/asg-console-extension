@@ -11,6 +11,7 @@ import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'ice';
 import { getAlerts, getAlertDetail, updateAlertDisposition } from '@/services';
+import { formatUserName } from '@/components/audit-event-format';
 
 interface AlertItem {
   alertId: string;
@@ -273,7 +274,7 @@ const BehaviorAlertsPage: React.FC = () => {
       key: 'user',
       width: 120,
       ellipsis: true,
-      render: (_: any, r: AlertItem) => r.userName || r.userId || '-',
+      render: (_: any, r: AlertItem) => formatUserName(r.userName || r.userId || '-', t),
     },
     {
       title: t('behaviorAnalysis.alert.agent'),
@@ -472,7 +473,7 @@ const BehaviorAlertsPage: React.FC = () => {
                 {currentAlert.status ? t(STATUS_KEYS[currentAlert.status] || 'behaviorAnalysis.alert.status') : '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('behaviorAnalysis.alert.user')}>
-                {currentAlert.userName || currentAlert.userId || '-'}
+                {formatUserName(currentAlert.userName || currentAlert.userId || '-', t)}
               </Descriptions.Item>
               <Descriptions.Item label={t('behaviorAnalysis.alert.agent')}>
                 {currentAlert.agentId || '-'}
@@ -546,7 +547,7 @@ const BehaviorAlertsPage: React.FC = () => {
         {disposingAlert && (
           <div style={{ marginBottom: 16, padding: 8, background: '#fafafa', borderRadius: 4, fontSize: 13 }}>
             <div><strong>{t('behaviorAnalysis.alert.riskType')}:</strong> {t(RISK_TYPE_KEYS[disposingAlert.riskType || ''] || '-')}</div>
-            <div><strong>{t('behaviorAnalysis.alert.user')}:</strong> {disposingAlert.userName || disposingAlert.userId || '-'}</div>
+            <div><strong>{t('behaviorAnalysis.alert.user')}:</strong> {formatUserName(disposingAlert.userName || disposingAlert.userId || '-', t)}</div>
             <div><strong>{t('behaviorAnalysis.alert.agent')}:</strong> {disposingAlert.agentId || '-'}</div>
           </div>
         )}

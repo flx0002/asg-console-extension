@@ -129,7 +129,7 @@ const AiKeywordFilterPage: React.FC = () => {
     try {
       const params = { ...pluginData, enabled: checked };
       delete params.configurations;
-      await auditPut(params, `${checked ? '开启' : '关闭'}请求屏蔽`);
+      await auditPut(params, t('auditAction.toggleRequestBlock', { state: checked ? t('auditAction.on') : t('auditAction.off') }));
       setPluginData(params);
       setEnabled(checked);
       message.success(t('aiContentSec.saveSuccess'));
@@ -161,7 +161,7 @@ const AiKeywordFilterPage: React.FC = () => {
       const rawConfig = buildRawConfig();
       const params = { ...pluginData, enabled, rawConfigurations: rawConfig };
       delete params.configurations;
-      await auditPut(params, '保存请求屏蔽配置');
+      await auditPut(params, t('auditAction.saveRequestBlock'));
       setPluginData(params);
       if (scope.selected.length) {
         const failed: string[] = [];

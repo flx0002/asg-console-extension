@@ -36,7 +36,22 @@
     "aiComplianceKb": "Compliance Lexicon",
     "aiShadowConfig": "Shadow AI Settings",
     "aiShadowEvents": "Shadow AI Events",
-    "accessLogs": "Access Logs"
+    "accessLogs": "Access Logs",
+    "aiServiceManagement": "AI Gateway Config",
+    "serviceSources": "Service Sources",
+    "domainManagement": "Domain Management",
+    "consumerManagement": "Consumer Management",
+    "pluginManagement": "Plugin Management",
+    "routeConfig": "Route Config",
+    "certManagement": "Certificate Management",
+    "systemSettings": "System Settings",
+    "serviceList": "Service List",
+    "mcpManagement": "MCP Management",
+    "complianceLexicon": "Compliance Lexicon",
+    "auditLogs": "Audit Logs",
+    "aiRouteManagement": "AI Route Config",
+    "llmProviderManagement": "LLM Provider Management",
+    "adminOperationAudit": "System Operations"
   },
   "adminOperationAudit": {
     "title": "System Operation Audit",
@@ -558,7 +573,9 @@
     "events": "Events",
     "passed": "Passed",
     "refresh": "Refresh",
-    "noLogData": "No audit log data"
+    "noLogData": "No audit log data",
+    "createdAt": "Created At",
+    "lastActiveTime": "Last Active Time"
   },
   "auditChain": {
     "title": "Full-Link Audit",
@@ -637,7 +654,8 @@
     "loading": "Loading...",
     "refresh": "Refresh",
     "search": "Search",
-    "total": "Total"
+    "total": "Total",
+    "alerted": "Alerted"
   },
   "behaviorAnalysis": {
     "title": "Behavior Analysis",
@@ -829,11 +847,15 @@
       "blocked": "Blocked",
       "groupNode": "Group",
       "groupNodeCount": "{{count}} same-name calls folded",
+      "groupNodeItems": "{{count}} nodes",
       "expandGroup": "Expand Group",
       "noGraph": "Enter Session ID to load graph",
       "loadFailed": "Failed to load graph",
       "bigGraphTip": "Node count exceeds threshold. Skeleton rendering enabled. Click a folded group node to expand.",
-      "minimap": "Minimap"
+      "minimap": "Minimap",
+      "step": "Step: {{step}}",
+      "tool": "Tool: {{tool}}",
+      "risk": "Risk Score: {{risk}}"
     }
   },
   "aiContentSec": {
@@ -877,7 +899,8 @@
       "filterSelected": "Selected",
       "filterUnselected": "Unselected",
       "noMatch": "No matching routes",
-      "pendingChanges": "Pending: add {{add}}, remove {{remove}}. Click \"Save Scope\" to apply."
+      "pendingChanges": "Pending: add {{add}}, remove {{remove}}. Click \"Save Scope\" to apply.",
+      "countText": "{{selected}} / {{total}} selected"
     },
     "securityGuard": {
       "detectMode": "Detection Engine",
@@ -1000,7 +1023,8 @@
         "enabledCategories": "Enabled",
         "patterns": "Total Patterns",
         "coverage": "Coverage",
-        "footnote": "Lexicon loaded by ai-prompt-guard Wasm built-in; hits are enforced at gateway data plane. Version management lives in the Compliance Lexicon page (licensed feature). Scope aligned with GB/T 45654-2025 Annex A (31 categories)."
+        "footnote": "Lexicon loaded by ai-prompt-guard Wasm built-in; hits are enforced at gateway data plane. Version management lives in the Compliance Lexicon page (licensed feature). Scope aligned with GB/T 45654-2025 Annex A (31 categories).",
+        "goto": "Go to Compliance Lexicon"
       },
       "hitAction": "Action on Hit",
       "blockMode": "Block mode (intercept on hit)",
@@ -1008,7 +1032,9 @@
       "blacklist": "Blacklist Rules",
       "blacklistHint": "Rule hits (including the built-in compliance lexicon) are blocked or alert-only per the Action on Hit above.",
       "allowRulesHint": "Whitelist rules are pass-through exceptions; a hit is allowed directly and takes priority over the blacklist rules and built-in lexicon.",
-      "allowRulesEmpty": "No whitelist rules yet"
+      "allowRulesEmpty": "No whitelist rules yet",
+      "rulePattern": "Match Expression",
+      "recommendEnable": "Recommended"
     },
     "keywordFilter": {
       "requestFilter": "Request Body Keyword Filter",
@@ -1148,9 +1174,44 @@
         "sourceIp": "Source IP",
         "action": "Action",
         "session": "Session ID"
+      },
+      "filter": {
+        "allPlugins": "All Plugins",
+        "promptGuard": "Prompt Injection / Compliance",
+        "keyword": "Keyword Filter",
+        "pii": "PII Guard",
+        "shadowAi": "Shadow AI",
+        "allDirection": "All Directions",
+        "request": "Request (inbound)",
+        "response": "Response (outbound)",
+        "allAction": "All Actions",
+        "blocked": "Blocked",
+        "alerted": "Alerted",
+        "passed": "Passed"
+      },
+      "tag": {
+        "request": "Request",
+        "response": "Response",
+        "blocked": "Blocked",
+        "alerted": "Alerted",
+        "passed": "Passed"
+      },
+      "kpi": {
+        "total": "Total Events",
+        "inbound": "Inbound Hits",
+        "outbound": "Outbound Hits"
       }
     },
-    "responseDetectHint": "Enable to also guard upstream model responses"
+    "responseDetectHint": "Enable to also guard upstream model responses",
+    "add": "Add Rule",
+    "confirm": "OK",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this item?",
+    "edit": "Edit",
+    "exportSuccess": "CSV exported",
+    "operation": "Operation",
+    "requestDetectHint": "Match user prompts entering the gateway",
+    "requiredFields": "Name and expression are required"
   },
   "asgTopbar.backupRestore": "Backup & Restore",
   "asgTopbar.languageSwitch": "Switch language",
@@ -1314,6 +1375,24 @@
       "passed": "Passed",
       "inbound": "Inbound hits",
       "outbound": "Outbound hits"
+    },
+    "filter": {
+      "allBusiness": "All Businesses",
+      "allDirection": "All Directions",
+      "request": "Request",
+      "response": "Response",
+      "allAction": "All Actions",
+      "blocked": "Blocked",
+      "alerted": "Alerted",
+      "passed": "Passed"
+    },
+    "business": {
+      "promptInjection": "Prompt Injection",
+      "contentCompliance": "Content Compliance",
+      "piiLeak": "PII Leak",
+      "dataMasking": "Data Masking",
+      "wafAttack": "WAF Attack",
+      "keywordFilter": "Request Block"
     }
   },
   "complianceKb": {
@@ -1371,7 +1450,15 @@
     "colMode": "Disposition",
     "modeBlock": "Block",
     "modeAdvisory": "Advisory",
-    "patternsUnit": "patterns"
+    "patternsUnit": "patterns",
+    "category": {
+      "politicalSecurity": "Political Security",
+      "publicSecurity": "Public Security",
+      "socialEthics": "Public Order & Morals",
+      "businessOrder": "Business Order",
+      "rightsProtection": "Others' Rights",
+      "serviceAdvisory": "Service-Specific · Disclaimer"
+    }
   },
   "aiDataMasking": {
     "title": "Data masking",
@@ -1507,5 +1594,310 @@
     "server5xx": "Server Error (5xx)",
     "keywordPh": "Full-text keyword",
     "loadFailed": "Failed to load access logs"
+  },
+  "mcp": {
+    "form": {
+      "dbPortInvalid": "Database port must be an integer between 1 and 65535",
+      "dbPortPlaceholder": "Enter database port"
+    }
+  },
+  "plugins": {
+    "noPlugins": "No plugins"
+  },
+  "route": {
+    "routeForm": {
+      "refreshDomains": "Refresh Domains",
+      "refreshServices": "Refresh Services"
+    }
+  },
+  "aiDashboard": {
+    "refresh": {
+      "auto": "Auto",
+      "off": "Off",
+      "30s": "30s",
+      "1m": "1 min",
+      "5m": "5 min"
+    },
+    "queryFailed": "Query failed",
+    "noDataHint": "No data: no traffic, no metric samples, or collection unavailable",
+    "noData": "No data",
+    "points": "{{count}} points",
+    "tip": {
+      "perSecond5m": "Requests per second over the last 5 minutes",
+      "non5xx": "Share of non-5xx responses"
+    },
+    "wafEmpty": "WAF is not enabled in this environment; no data",
+    "label": {
+      "latency": "Latency",
+      "requestLatency": "Request Latency",
+      "rejections": "Rejections",
+      "connections": "Connections",
+      "requestRate": "Request Rate",
+      "inputToken": "Input Tokens",
+      "outputToken": "Output Tokens",
+      "memory": "Memory",
+      "processed": "Processed",
+      "connectRate": "Connection Rate",
+      "bytesRate": "Bytes Rate",
+      "firstTokenLatency": "First Token Latency",
+      "processingDuration": "Processing Duration",
+      "providerCluster": "Provider Cluster",
+      "model": "Model",
+      "consumer": "Consumer",
+      "service": "Service",
+      "tokenCount": "Tokens"
+    },
+    "stat": {
+      "downstreamRate": "Downstream Request Rate",
+      "downstreamSuccess": "Downstream Success Rate",
+      "rxBytesRate": "TCP Received Bytes Rate",
+      "upstreamRate": "Upstream Request Rate",
+      "upstreamSuccess": "Upstream Success Rate",
+      "txBytesRate": "TCP Sent Bytes Rate",
+      "inputTokenRate": "Input Token Rate",
+      "outputTokenRate": "Output Token Rate"
+    },
+    "trend": {
+      "downstreamLatency": "Downstream Request Latency (P50)",
+      "upstreamLatency": "Upstream Request Latency (P50)",
+      "cpuUsage": "CPU Usage",
+      "memoryUsage": "Memory Usage",
+      "downstreamQps": "Downstream QPS (by Response Class)",
+      "upstreamQps": "Upstream QPS (by Response Class)",
+      "wafVolume": "WAF Processed Volume",
+      "wafByPhase": "WAF Rejections by Phase",
+      "wafByRule": "WAF Rejections by Rule",
+      "xdsConnectRate": "Config Push Connection Rate",
+      "xdsActive": "XDS Active Connections",
+      "xdsBytesRate": "XDS Request Bytes Rate",
+      "tokenRate": "Token Rate Trend",
+      "modelInputTokenRate": "Input Token Rate by Model",
+      "modelOutputTokenRate": "Output Token Rate by Model",
+      "modelFirstTokenLatency": "First Token Latency by Model",
+      "modelServiceDuration": "Request Processing Duration by Model"
+    },
+    "top": {
+      "qps": "Top 10 by QPS",
+      "failed": "Top 10 Failed Requests",
+      "active": "Top 10 Active Connections",
+      "slowest": "Top 10 Slowest by Latency",
+      "providerUsage": "Provider Usage (Tokens)",
+      "modelUsage": "Model Usage (Tokens)",
+      "consumerUsage": "Consumer Usage (Tokens)"
+    },
+    "title": {
+      "ai": "AI Dashboard",
+      "gateway": "Gateway Dashboard"
+    },
+    "range": {
+      "1h": "Last 1 hour",
+      "6h": "Last 6 hours",
+      "24h": "Last 24 hours"
+    },
+    "refreshTip": "Auto-refresh interval (Auto: 1 min for 1h, 5 min for 6h, 10 min for 24h)",
+    "refreshNow": "Refresh now",
+    "section": {
+      "overview": "Overview",
+      "overviewSub": "Upstream/downstream request rates, success rates, latency and byte rates",
+      "load": "Load",
+      "loadSub": "CPU and memory of gateway containers",
+      "requestRate": "Request Rate",
+      "requestRateSub": "Upstream/downstream QPS by response class",
+      "waf": "WAF Protection",
+      "wafSub": "Web Application Firewall blocks",
+      "xds": "Config Push (XDS)",
+      "xdsSub": "Connections and traffic between gateway and config center",
+      "top": "Service Ranking",
+      "topSub": "Top 10 by QPS, failed requests, active connections and latency",
+      "tokenRate": "Token Rate",
+      "tokenRateSub": "Model input/output token consumption rate",
+      "usageTop": "Usage Ranking",
+      "usageTopSub": "Token usage by provider cluster, model and consumer (last 1 hour)"
+    },
+    "subtitle": {
+      "ai": "General gateway metrics + Token & model usage",
+      "gateway": "Requests, load, request rate, WAF, config push and service ranking"
+    },
+    "retentionHint": "Source: Prometheus (24h retention) · Last refreshed",
+    "wafDisabledAlert": "WAF is not enabled in this environment; these metrics will appear automatically once enabled."
+  },
+  "auditEvent": {
+    "code": {
+      "keywordFilterCustomBlocked": "Blocked by custom keyword filter",
+      "piiGuardRegexHit": "Rule [{{rule}}] matched ({{method}}), snippet={{matched}}; action={{action}}"
+    },
+    "user": {
+      "untrustedAnonymous": "Anonymous User"
+    },
+    "detail": {
+      "hitContent": "Hit Content (Original Input)",
+      "reason": "Reason",
+      "rule": "Matched Rule",
+      "ruleGroup": "Rule Group",
+      "matchMethod": "Match Method",
+      "matchedText": "Matched Snippet",
+      "direction": "Direction",
+      "detectMode": "Detection Mode",
+      "severity": "Severity",
+      "score": "Confidence",
+      "action": "Action",
+      "description": "Event Description"
+    },
+    "status": {
+      "success": "Success",
+      "failed": "Failed",
+      "businessReported": "Reported by business; no result code recorded",
+      "unknown": "Unknown status"
+    },
+    "admin": {
+      "sectionOperation": "Operation Info",
+      "menu": "Menu",
+      "page": "Page",
+      "item": "Config Item",
+      "verb": "Operation Type",
+      "raw": "Raw Operation",
+      "target": "Target",
+      "change": "Changes",
+      "sectionExecution": "Execution Info",
+      "operator": "Operator",
+      "clientIp": "Client IP",
+      "opTime": "Operation Time",
+      "result": "Result",
+      "resultCode": "Result Code",
+      "source": "Record Source",
+      "method": "Request Method",
+      "path": "Request Path",
+      "eventId": "Event ID",
+      "internalId": "Internal Record ID",
+      "technicalInfo": "Technical Info (Troubleshooting)",
+      "sourceShadowAi": "Shadow AI Config (Business Reported)",
+      "sourceConsole": "Console Request",
+      "sourceIp": "Source IP"
+    },
+    "reason": {
+      "unauthenticated": "Unauthenticated",
+      "forbidden": "Permission denied",
+      "notFound": "Resource not found",
+      "conflict": "Resource conflict",
+      "tooManyRequests": "Too many requests",
+      "serverError": "Server error",
+      "requestFailed": "Request failed"
+    }
+  },
+  "auditAction": {
+    "saveComplianceGuard": "Save compliance protection config",
+    "toggleComplianceGuard": "{{state}} compliance protection",
+    "saveAgentGuardConfig": "Save AI agent guard config",
+    "toggleAgentGuardConfig": "{{state}} AI agent guard config",
+    "saveRequestBlock": "Save request block config",
+    "toggleRequestBlock": "{{state}} request block",
+    "savePiiGuard": "Save PII protection config",
+    "togglePiiGuard": "{{state}} PII protection",
+    "saveWaf": "Save WAF protection config",
+    "toggleWaf": "{{state}} WAF protection",
+    "saveGlobalConfigTrustedProxies": "Save global config - trusted proxy CIDRs",
+    "on": "Enable",
+    "off": "Disable",
+    "savePromptGuard": "Save prompt injection protection config",
+    "savePromptGuardWithCounts": "Save prompt injection protection config ({{deny}} deny rules, {{allow}} allow rules)",
+    "togglePromptGuard": "{{state}} prompt injection protection"
+  },
+  "errors": {
+    "loadGrafanaDatasources": "Failed to load Grafana datasources: HTTP {{status}}",
+    "promDatasourceNotFound": "Prometheus datasource not found",
+    "promQueryFailed": "PromQL query failed: HTTP {{status}}",
+    "promQueryReturnFailed": "PromQL query returned an error",
+    "promRangeQueryFailed": "PromQL range query failed: HTTP {{status}}",
+    "promRangeReturnFailed": "PromQL range query returned an error",
+    "operationFailed": "Operation failed",
+    "seriesFallbackValue": "value"
+  },
+  "adminAction": {
+    "page": {
+      "routeAdmission": "Route Admission",
+      "domainWhitelist": "Domain Whitelist",
+      "bypassCapture": "Bypass Capture",
+      "configBackup": "Config Backup & Restore",
+      "behaviorConfig": "Behavior Analysis Config"
+    },
+    "verb": {
+      "modify": "Modify",
+      "create": "Create",
+      "delete": "Delete",
+      "export": "Export",
+      "import": "Import",
+      "cleanup": "Clean up",
+      "authorize": "Authorize",
+      "save": "Save",
+      "batchUpdate": "Batch Update",
+      "adjust": "Adjust",
+      "onlineUpdate": "Online Update",
+      "syncToGateway": "Sync to Gateway",
+      "rollback": "Rollback",
+      "handle": "Handle",
+      "revoke": "Revoke",
+      "remove": "Remove",
+      "toggle": "Toggle",
+      "offlineImport": "Offline Import",
+      "unbind": "Unbind",
+      "rebuild": "Rebuild",
+      "convert": "Convert",
+      "execute": "Execute",
+      "block": "Block",
+      "autoAdjust": "Auto-adjust"
+    },
+    "item": {
+      "consumer": "Consumer",
+      "domain": "Domain",
+      "shadowAiMasterSwitch": "Shadow AI Master Switch",
+      "aiKb": "AI Knowledge Base",
+      "complianceLexicon": "Compliance Lexicon",
+      "aiRoute": "AI Route",
+      "aiProvider": "AI Provider",
+      "wasmPlugin": "WASM Plugin",
+      "route": "Route",
+      "proxyServer": "Proxy Server",
+      "tlsCertificate": "TLS Certificate",
+      "authorizedConsumers": "Authorized Consumers",
+      "detectMode": "Detection Mode",
+      "routeRunMode": "Route Run Mode (Monitor / Enforce)",
+      "captureInterface": "Capture / Replay Interface",
+      "principalList": "Principal List",
+      "isolationPolicy": "Isolation Policy",
+      "mcpConsumer": "MCP Consumer",
+      "mcpServer": "MCP Server",
+      "sessionAuditLog": "Session Audit Log",
+      "consumerAuthz": "Consumer Authorization / Blocking",
+      "consumerList": "Consumer List",
+      "authorizedDomains": "Authorized Domains",
+      "dnsPolicy": "DNS Detection Policy",
+      "licenseFile": "License File",
+      "onlineSetting": "Online Update Settings",
+      "aiKbVersion": "AI Knowledge Base Version",
+      "complianceLexiconVersion": "Compliance Lexicon Version",
+      "agentPrincipal": "Agent Principal",
+      "principalInfo": "Principal Info",
+      "sessionRecord": "Session Record",
+      "alert": "Alert",
+      "profileBaseline": "Profile Baseline",
+      "detectionConfig": "Detection Config",
+      "swaggerToMcp": "Swagger-to-MCP Config",
+      "adminAuditRecord": "System Operation Audit Record",
+      "auditPolicy": "Audit Policy",
+      "expiredAuditRecords": "Expired Audit Records",
+      "configBackupRestore": "Config Backup / Restore",
+      "configBackup": "Config Backup",
+      "domainProtectionConfig": "Domain Protection Config",
+      "domainProtectionPlugin": "Domain Protection Plugin",
+      "serviceProtectionConfig": "Service Protection Config",
+      "serviceProtectionPlugin": "Service Protection Plugin",
+      "consumerControl": "Consumer Control",
+      "routeScopePlugin": "Route-Scoped Protection Plugin",
+      "pluginInstance": "Protection Plugin Instance",
+      "routeScopeConfig": "Route-Scoped Protection Config",
+      "scopeRoutes": "Scoped Routes",
+      "mode": "Mode",
+      "plugin": "Plugin"
+    }
   }
 }

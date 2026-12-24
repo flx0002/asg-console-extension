@@ -1,4 +1,5 @@
 /* eslint-disable max-len */
+import i18n from '@/i18n';
 import request from './request';
 import { KbMeta, KbLicenseStatus, KbImportPayload, KbOnlineSetting } from '@/interfaces/ai-kb';
 
@@ -10,7 +11,7 @@ import { KbMeta, KbLicenseStatus, KbImportPayload, KbOnlineSetting } from '@/int
 function unwrap<T>(res: any): T {
   if (res && typeof res === 'object' && !Array.isArray(res) && 'success' in res && 'data' in res) {
     if (res.success === false) {
-      throw new Error(res.message || '操作失败');
+      throw new Error(res.message || i18n.t('errors.operationFailed'));
     }
     return res.data as T;
   }

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import moment from 'moment';
 import { getAdminOperations, exportAdminOperations } from '@/services';
 import {
-  describeAdminAction, describeAdminResult, renderAdminOperationDetail,
+  describeAdminAction, describeAdminResult, formatUserName, renderAdminOperationDetail,
 } from '@/components/audit-event-format';
 
 const { RangePicker } = DatePicker;
@@ -142,7 +142,7 @@ const AdminOperationAuditPage: React.FC = () => {
       title: t('adminOperationAudit.operator'),
       dataIndex: 'userId',
       width: 110,
-      render: (value: string) => value || '-',
+      render: (value: string) => formatUserName(value || '-', t),
     },
     {
       title: t('adminOperationAudit.clientIp'),

@@ -15,6 +15,7 @@ import {
   listUserProfiles, getUserProfile, listAgentProfiles, getAgentProfile,
   getBaseline, rebuildBaseline,
 } from '@/services';
+import { formatUserName } from '@/components/audit-event-format';
 
 interface UserProfile {
   userId?: string;
@@ -296,7 +297,7 @@ const BehaviorProfilesPage: React.FC = () => {
         const name = pick(r, 'userName', 'user_name');
         return (
           <Tooltip title={uid}>
-            <span>{name || uid || '-'}</span>
+            <span>{formatUserName(name || uid || '-', t)}</span>
           </Tooltip>
         );
       },
@@ -607,7 +608,7 @@ const BehaviorProfilesPage: React.FC = () => {
                 {pick(currentUser, 'userId', 'user_id') || '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('behaviorAnalysis.profile.userName')}>
-                {pick(currentUser, 'userName', 'user_name') || '-'}
+                {formatUserName(pick(currentUser, 'userName', 'user_name') || '-', t)}
               </Descriptions.Item>
               <Descriptions.Item label={t('behaviorAnalysis.profile.userDept')}>
                 {pick(currentUser, 'userDept', 'user_dept') || '-'}

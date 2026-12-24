@@ -49,13 +49,13 @@ export type SecurityEventsScope = 'ai' | 'basic';
  *   基础安全：WAF 攻击 / 请求拦截（request-block 插件）
  * 未登记的业务（agent-shadow 等历史记录）默认落 AI 安全页，宁可多显示也不静默丢事件。
  */
-const BUSINESS_META: Record<string, { zh: string; en: string; color: string; scope: SecurityEventsScope }> = {
-  'prompt-injection': { zh: '提示注入', en: 'Prompt Injection', color: 'magenta', scope: 'ai' },
-  'content-compliance': { zh: '内容合规', en: 'Content Compliance', color: 'red', scope: 'ai' },
-  'pii-leak': { zh: 'PII 泄露', en: 'PII Leak', color: 'geekblue', scope: 'ai' },
-  'data-masking': { zh: '数据脱敏', en: 'Data Masking', color: 'purple', scope: 'ai' },
-  'waf-attack': { zh: 'WAF 攻击', en: 'WAF Attack', color: 'volcano', scope: 'basic' },
-  'keyword-filter': { zh: '请求拦截', en: 'Request Block', color: 'orange', scope: 'basic' },
+const BUSINESS_META: Record<string, { labelKey: string; color: string; scope: SecurityEventsScope }> = {
+  'prompt-injection': { labelKey: 'securityEvents.business.promptInjection', color: 'magenta', scope: 'ai' },
+  'content-compliance': { labelKey: 'securityEvents.business.contentCompliance', color: 'red', scope: 'ai' },
+  'pii-leak': { labelKey: 'securityEvents.business.piiLeak', color: 'geekblue', scope: 'ai' },
+  'data-masking': { labelKey: 'securityEvents.business.dataMasking', color: 'purple', scope: 'ai' },
+  'waf-attack': { labelKey: 'securityEvents.business.wafAttack', color: 'volcano', scope: 'basic' },
+  'keyword-filter': { labelKey: 'securityEvents.business.keywordFilter', color: 'orange', scope: 'basic' },
 };
 
 /** 事件类型 → 业务场景 + 归属插件（保留 plugin 供详情面板/CSV 导出使用） */
@@ -84,28 +84,28 @@ const EVENT_TYPE_META: Record<string, { business: string; plugin: string }> = {
 };
 
 /** 业务下拉只列本页所属场景；标签跟界面语言走（原来是写死中文）。 */
-const businessOptions = (scope: SecurityEventsScope, zh: boolean) => [
-  { value: 'all', label: zh ? '全部业务' : 'All businesses' },
+const businessOptions = (scope: SecurityEventsScope, t: (key: string) => string) => [
+  { value: 'all', label: t('securityEvents.filter.allBusiness') },
   ...Object.entries(BUSINESS_META)
     .filter(([, meta]) => meta.scope === scope)
-    .map(([key, meta]) => ({ value: key, label: zh ? meta.zh : meta.en })),
+    .map(([key, meta]) => ({ value: key, label: t(meta.labelKey) })),
 ];
 
 /** 该业务是否属于本页；未登记业务归 AI 安全页。 */
 const inScope = (business: string, scope: SecurityEventsScope) =>
   (BUSINESS_META[business]?.scope ?? 'ai') === scope;
 
-const DIRECTION_FILTERS = [
-  { value: 'all', label: '全部方向' },
-  { value: 'request', label: '请求方向' },
-  { value: 'response', label: '响应方向' },
+const directionFilters = (t: (key: string) => string) => [
+  { value: 'all', label: t('securityEvents.filter.allDirection') },
+  { value: 'request', label: t('securityEvents.filter.request') },
+  { value: 'response', label: t('securityEvents.filter.response') },
 ];
 
-const ACTION_FILTERS = [
-  { value: 'all', label: '全部处置' },
-  { value: 'blocked', label: '已拦截' },
-  { value: 'alerted', label: '仅告警' },
-  { value: 'passed', label: '放行' },
+const actionFilters = (t: (key: string) => string) => [
+  { value: 'all', label: t('securityEvents.filter.allAction') },
+  { value: 'blocked', label: t('securityEvents.filter.blocked') },
+  { value: 'alerted', label: t('securityEvents.filter.alerted') },
+  { value: 'passed', label: t('securityEvents.filter.passed') },
 ];
 
 interface EventRow {
@@ -129,7 +129,7 @@ interface EventRow {
 const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope }) => {
   const { t, i18n } = useTranslation();
   const zh = (i18n.language || 'zh').startsWith('zh');
-  const businessFilterOptions = useMemo(() => businessOptions(scope, zh), [scope, zh]);
+  const businessFilterOptions = useMemo(() => businessOptions(scope, t), [scope, t]);
 
   const [businessFilter, setBusinessFilter] = useState<string>('all');
   const [directionFilter, setDirectionFilter] = useState<string>('all');
@@ -204,7 +204,7 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
     {
       manual: true,
       onSuccess: (list) => setRows(list || []),
-      onError: () => message.error(t('securityEvents.loadFailed', '加载失败')),
+      onError: () => message.error(t('securityEvents.loadFailed')),
     },
   );
 
@@ -264,13 +264,13 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
 
   const handleExport = useCallback(() => {
     if (!filteredSorted.length) {
-      message.warning(t('securityEvents.noData', '当前筛选无数据'));
+      message.warning(t('securityEvents.noData'));
       return;
     }
     const header = ['time', 'business', 'plugin', 'eventType', 'direction', 'rule', 'action', 'sourceIp', 'sessionId', 'snippet', 'severity', 'score'];
     const lines = [header.join(',')];
     filteredSorted.forEach((r) => {
-      const bizLabel = zh ? (BUSINESS_META[r.business]?.zh || r.business) : (BUSINESS_META[r.business]?.en || r.business);
+      const bizLabel = BUSINESS_META[r.business] ? t(BUSINESS_META[r.business].labelKey) : r.business;
       const cells = [r.time, bizLabel, r.plugin, r.eventType, fieldText('direction', r.direction, zh), r.rule, fieldText('action', r.action, zh), r.sourceIp, r.sessionId, r.snippet, fieldText('severity', r.severity, zh), r.score]
         .map((c) => `"${String(c).replace(/"/g, '""')}"`);
       lines.push(cells.join(','));
@@ -282,12 +282,12 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
     a.download = `asg-${scope}-security-events-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    message.success(t('securityEvents.exportSuccess', '已导出 CSV'));
+    message.success(t('securityEvents.exportSuccess'));
   }, [filteredSorted, t, zh, scope]);
 
   const columns = [
     {
-      title: t('securityEvents.col.time', '时间'),
+      title: t('securityEvents.col.time'),
       dataIndex: 'time',
       key: 'time',
       width: 180,
@@ -296,25 +296,25 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
       sortOrder,
     },
     {
-      title: t('securityEvents.col.business', '业务场景'),
+      title: t('securityEvents.col.business'),
       dataIndex: 'business',
       key: 'business',
       width: 140,
       render: (v: string) => {
         const meta = BUSINESS_META[v];
         if (!meta) return <Tag>{v}</Tag>;
-        return <Tag color={meta.color}>{zh ? meta.zh : meta.en}</Tag>;
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: t('securityEvents.col.eventType', '事件类型'),
+      title: t('securityEvents.col.eventType'),
       dataIndex: 'eventType',
       key: 'eventType',
       width: 150,
       render: (v: string) => <Typography.Text code>{v}</Typography.Text>,
     },
     {
-      title: t('securityEvents.col.direction', '检测方向'),
+      title: t('securityEvents.col.direction'),
       dataIndex: 'direction',
       key: 'direction',
       width: 110,
@@ -323,27 +323,27 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
         : <Tag color={fieldColor('direction', v)}>{fieldText('direction', v, zh)}</Tag>),
     },
     {
-      title: t('securityEvents.col.rule', '命中规则'),
+      title: t('securityEvents.col.rule'),
       dataIndex: 'rule',
       key: 'rule',
       width: 200,
       ellipsis: true,
     },
     {
-      title: t('securityEvents.col.snippet', '内容摘要'),
+      title: t('securityEvents.col.snippet'),
       dataIndex: 'snippet',
       key: 'snippet',
       ellipsis: true,
       render: (v: string) => (<Tooltip title={v}><span>{v || '-'}</span></Tooltip>),
     },
     {
-      title: t('securityEvents.col.sourceIp', '源 IP'),
+      title: t('securityEvents.col.sourceIp'),
       dataIndex: 'sourceIp',
       key: 'sourceIp',
       width: 130,
     },
     {
-      title: t('securityEvents.col.action', '处置结果'),
+      title: t('securityEvents.col.action'),
       dataIndex: 'action',
       key: 'action',
       width: 110,
@@ -352,7 +352,7 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
         : <Tag color={fieldColor('action', v)}>{fieldText('action', v, zh)}</Tag>),
     },
     {
-      title: t('securityEvents.col.severity', '严重度'),
+      title: t('securityEvents.col.severity'),
       dataIndex: 'severity',
       key: 'severity',
       width: 90,
@@ -361,14 +361,14 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
         : <Tag color={fieldColor('severity', v)}>{fieldText('severity', v, zh)}</Tag>),
     },
     {
-      title: t('securityEvents.col.confidence', '置信度'),
+      title: t('securityEvents.col.confidence'),
       dataIndex: 'score',
       key: 'score',
       width: 90,
       render: (v: string) => <Typography.Text code>{v || '-'}</Typography.Text>,
     },
     {
-      title: t('securityEvents.col.session', '会话 ID'),
+      title: t('securityEvents.col.session'),
       dataIndex: 'sessionId',
       key: 'sessionId',
       width: 200,
@@ -376,13 +376,13 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
       render: (v: string) => <Typography.Text copyable>{v}</Typography.Text>,
     },
     {
-      title: t('securityEvents.col.detail', '详情'),
+      title: t('securityEvents.col.detail'),
       key: 'detail',
       width: 80,
       fixed: 'right' as const,
       render: (_: any, r: EventRow) => (
         <Button type="link" size="small" onClick={() => setDrawer({ open: true, row: r })}>
-          {t('securityEvents.view', '查看')}
+          {t('securityEvents.view')}
         </Button>
       ),
     },
@@ -393,8 +393,8 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
       {/* Zone 1: KPI 总览 */}
       <Card
         title={scope === 'ai'
-          ? t('securityEvents.title', 'AI 安全事件')
-          : t('securityEvents.titleBasic', '基础安全事件')}
+          ? t('securityEvents.title')
+          : t('securityEvents.titleBasic')}
         style={{ marginBottom: 16 }}
         extra={(
           <Space wrap>
@@ -413,10 +413,10 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
                 }
               }}
               options={[
-                { value: 'today', label: t('securityEvents.rangeToday', '今天') },
-                { value: 'week', label: t('securityEvents.rangeWeek', '最近一周') },
-                { value: 'month', label: t('securityEvents.rangeMonth', '最近一个月') },
-                { value: 'custom', label: t('securityEvents.rangeCustom', '自定义') },
+                { value: 'today', label: t('securityEvents.rangeToday') },
+                { value: 'week', label: t('securityEvents.rangeWeek') },
+                { value: 'month', label: t('securityEvents.rangeMonth') },
+                { value: 'custom', label: t('securityEvents.rangeCustom') },
               ]}
             />
             {rangeKey === 'custom' ? (
@@ -435,34 +435,32 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
               />
             ) : null}
             <Popconfirm
-              title={t('securityEvents.refreshConfirm', '重新拉取最新事件？')}
+              title={t('securityEvents.refreshConfirm')}
               onConfirm={loadEvents}
-              okText={t('securityEvents.confirm', '确定')}
-              cancelText={t('securityEvents.cancel', '取消')}
+              okText={t('securityEvents.confirm')}
+              cancelText={t('securityEvents.cancel')}
             >
               <Button icon={<ReloadOutlined />} loading={loading}>
-                {t('securityEvents.refresh', '刷新')}
+                {t('securityEvents.refresh')}
               </Button>
             </Popconfirm>
             <Button icon={<DownloadOutlined />} onClick={handleExport}>
-              {t('securityEvents.export', '导出 CSV')}
+              {t('securityEvents.export')}
             </Button>
           </Space>
         )}
       >
         <Row gutter={16}>
-          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.total', '事件总量')} value={kpi.total} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.blocked', '已拦截')} value={kpi.blocked} valueStyle={{ color: '#cf1322' }} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.alerted', '仅告警')} value={kpi.alerted} valueStyle={{ color: '#fa8c16' }} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.passed', '放行')} value={kpi.passed} valueStyle={{ color: '#389e0d' }} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.inbound', '请求方向命中')} value={kpi.inbound} /></Card></Col>
-          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.outbound', '响应方向命中')} value={kpi.outbound} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.total')} value={kpi.total} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.blocked')} value={kpi.blocked} valueStyle={{ color: '#cf1322' }} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.alerted')} value={kpi.alerted} valueStyle={{ color: '#fa8c16' }} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.passed')} value={kpi.passed} valueStyle={{ color: '#389e0d' }} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.inbound')} value={kpi.inbound} /></Card></Col>
+          <Col span={4}><Card size="small"><Statistic title={t('securityEvents.kpi.outbound')} value={kpi.outbound} /></Card></Col>
         </Row>
         <div style={{ marginTop: 12 }}>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('securityEvents.rangeWindowHint', {
-              defaultValue: '统计窗口：{{range}}（KPI 与事件列表同源同口径）',
-              range: rangeSummary,
+            {t('securityEvents.rangeWindowHint', { range: rangeSummary,
             })}
           </Typography.Text>
         </div>
@@ -481,16 +479,16 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
             value={directionFilter}
             onChange={setDirectionFilter}
             style={{ width: 160 }}
-            options={DIRECTION_FILTERS}
+            options={directionFilters(t)}
           />
           <Select
             value={actionFilter}
             onChange={setActionFilter}
             style={{ width: 140 }}
-            options={ACTION_FILTERS}
+            options={actionFilters(t)}
           />
           <Input
-            placeholder={t('securityEvents.search', '按规则/会话/IP/内容搜索')}
+            placeholder={t('securityEvents.search')}
             prefix={<SearchOutlined />}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -508,7 +506,7 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
               setSortOrder('descend');
             }}
           >
-            {t('securityEvents.clearFilters', '清空筛选')}
+            {t('securityEvents.clearFilters')}
           </Button>
         </Space>
       </Card>
@@ -535,40 +533,40 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
             pageSizeOptions: ['20', '50', '100', '200'],
             showQuickJumper: true,
             showTotal: (total, range2) =>
-              `${t('securityEvents.total', '共')} ${total} ${t('securityEvents.records', '条')} · ${t(
-                'securityEvents.current', '当前第',
-              )} ${range2[0]}-${range2[1]} ${t('securityEvents.range', '条')}`,
+              `${t('securityEvents.total')} ${total} ${t('securityEvents.records')} · ${t(
+                'securityEvents.current',
+              )} ${range2[0]}-${range2[1]} ${t('securityEvents.range')}`,
           }}
-          locale={{ emptyText: t('securityEvents.noData', '暂无数据') }}
+          locale={{ emptyText: t('securityEvents.noData') }}
         />
       </Card>
 
       {/* 详情抽屉：完整事件对象 + 归属插件（英文原值，运维回溯用） */}
       <Drawer
         open={drawer.open}
-        title={t('securityEvents.detailTitle', '事件详情')}
+        title={t('securityEvents.detailTitle')}
         width={600}
         onClose={() => setDrawer({ open: false, row: null })}
       >
         {drawer.row && (
           <Descriptions bordered size="small" column={1}>
-            <Descriptions.Item label={t('securityEvents.col.time', '时间')}>{drawer.row.time}</Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.business', '业务场景')}>
+            <Descriptions.Item label={t('securityEvents.col.time')}>{drawer.row.time}</Descriptions.Item>
+            <Descriptions.Item label={t('securityEvents.col.business')}>
               <Tag color={BUSINESS_META[drawer.row.business]?.color}>
-                {zh ? BUSINESS_META[drawer.row.business]?.zh : BUSINESS_META[drawer.row.business]?.en}
+                {BUSINESS_META[drawer.row.business] ? t(BUSINESS_META[drawer.row.business].labelKey) : drawer.row.business}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.plugin', '归属插件')}>
+            <Descriptions.Item label={t('securityEvents.col.plugin')}>
               <Typography.Text code>{drawer.row.plugin}</Typography.Text>
             </Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.eventType', '事件类型')}>
+            <Descriptions.Item label={t('securityEvents.col.eventType')}>
               <Typography.Text code>{drawer.row.eventType}</Typography.Text>
             </Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.direction', '检测方向')}>{fieldText('direction', drawer.row.direction, zh)}</Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.rule', '命中规则')}>{drawer.row.rule}</Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.action', '处置结果')}>{fieldText('action', drawer.row.action, zh)}</Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.sourceIp', '源 IP')}>{drawer.row.sourceIp}</Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.session', '会话 ID')}>
+            <Descriptions.Item label={t('securityEvents.col.direction')}>{fieldText('direction', drawer.row.direction, zh)}</Descriptions.Item>
+            <Descriptions.Item label={t('securityEvents.col.rule')}>{drawer.row.rule}</Descriptions.Item>
+            <Descriptions.Item label={t('securityEvents.col.action')}>{fieldText('action', drawer.row.action, zh)}</Descriptions.Item>
+            <Descriptions.Item label={t('securityEvents.col.sourceIp')}>{drawer.row.sourceIp}</Descriptions.Item>
+            <Descriptions.Item label={t('securityEvents.col.session')}>
               <Typography.Text copyable>{drawer.row.sessionId}</Typography.Text>
             </Descriptions.Item>
           </Descriptions>

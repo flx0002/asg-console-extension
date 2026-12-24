@@ -12,6 +12,7 @@
  *   GET  /v1/compliance-kb/license        → 词库更新授权状态
  *   POST /v1/compliance-kb/sync-gateway   → 同步词库到网关 WasmPlugin CR
  */
+import i18n from '@/i18n';
 import request from './request';
 import axios from 'axios';
 import {
@@ -20,7 +21,7 @@ import {
 
 function unwrap<T>(res: any): T {
   if (res && typeof res === 'object' && !Array.isArray(res) && 'success' in res && 'data' in res) {
-    if (res.success === false) throw new Error(res.message || '操作失败');
+    if (res.success === false) throw new Error(res.message || i18n.t('errors.operationFailed'));
     return res.data as T;
   }
   return res as T;

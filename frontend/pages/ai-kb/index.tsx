@@ -177,7 +177,7 @@ const AiKbPage: React.FC = () => {
               {t('aiKb.onlineUpdate')}
             </Button>
             <Button onClick={() => navigate('/kb-online-setting')}>
-              {t('aiKb.onlineSetting', '在线更新配置')}
+              {t('aiKb.onlineSetting')}
             </Button>
           </Space>
         }
