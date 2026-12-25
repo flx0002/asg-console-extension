@@ -578,11 +578,15 @@ open(list_path, 'w', encoding='utf-8').write(s)
 
 # 自研插件描述由元数据/CR 注解统一维护，编辑页禁止编辑 Plugin Description。
 w = open(wasm_path, encoding='utf-8').read()
-imp_old = "import { useTranslation } from 'react-i18next';"
-imp_new = imp_old + "\nimport { isManagedPlugin } from '../../utils';"
+imp_base = "import { useTranslation } from 'react-i18next';"
+imp_old = imp_base + "\nimport { isManagedPlugin } from '../../utils';"
+imp_new = imp_base + "\nimport { getManagedPluginDescription, isManagedPlugin } from '../../utils';"
 if imp_new not in w:
-    assert w.count(imp_old) == 1, 'wasm: useTranslation import'
-    w = w.replace(imp_old, imp_new)
+    if imp_old in w:
+        w = w.replace(imp_old, imp_new, 1)
+    else:
+        assert w.count(imp_base) == 1, 'wasm: useTranslation import'
+        w = w.replace(imp_base, imp_new, 1)
 hook_old = "  const { t } = useTranslation();\n\n  const phaseOptions = ["
 hook_new = "  const { t, i18n } = useTranslation();\n\n  const phaseOptions = ["
 if hook_new not in w:
@@ -598,8 +602,37 @@ desc_new = "<Input.TextArea disabled={builtIn || managed} placeholder={t('plugin
 if desc_new not in w:
     assert w.count(desc_old) == 1, 'wasm: description field'
     w = w.replace(desc_old, desc_new)
+if 'const formInitialValues' not in w:
+    init_anchor = "  const managed = !!(editData && editData.name && isManagedPlugin(editData.name, i18n));"
+    assert w.count(init_anchor) == 1, 'wasm: managed anchor not found or duplicated'
+    init_decl = init_anchor + "\n" + "\n".join([
+        "  const formInitialValues = managed && editData",
+        "    ? {",
+        "        ...editData,",
+        "        description: getManagedPluginDescription(editData.name, editData.description || '', t, i18n),",
+        "      }",
+        "    : editData;",
+    ])
+    w = w.replace(init_anchor, init_decl, 1)
+init_old = 'layout="vertical" initialValues={editData}'
+init_new = 'layout="vertical" initialValues={formInitialValues}'
+if init_old in w:
+    assert w.count(init_old) == 1, 'wasm: form initialValues anchor not unique'
+    w = w.replace(init_old, init_new, 1)
+assert init_new in w, 'wasm: form initialValues not switched'
+submit_old = "    delete data.imageUrl;"
+submit_new = "\n".join([
+    "    if (managed && editData) {",
+    "      data.description = editData.description;",
+    "    }",
+    "    delete data.imageUrl;",
+])
+if submit_new not in w:
+    assert w.count(submit_old) == 1, 'wasm: submit anchor not found or duplicated'
+    w = w.replace(submit_old, submit_new, 1)
+assert w.count('data.description = editData.description;') == 1, 'wasm: restore original description missing'
 open(wasm_path, 'w', encoding='utf-8').write(w)
-print('  OK: managed plugin description i18n + edit disabled')
+print('  OK: managed plugin description i18n (display translated + edit disabled + submit keeps original)')
 PYEOF_MANAGED_PLUGIN_DESC
 
 echo "=== 3. services/index.ts 追加 export（幂等）==="
