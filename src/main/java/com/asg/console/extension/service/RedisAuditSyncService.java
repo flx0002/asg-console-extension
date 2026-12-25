@@ -8,6 +8,8 @@
  */
 package com.asg.console.extension.service;
 
+import com.asg.console.extension.util.RedisClients;
+
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -101,7 +103,7 @@ public class RedisAuditSyncService {
             return 0;
         }
         int[] syncedRef = new int[1];
-        try (Jedis jedis = new Jedis(redisHost, redisPort)) {
+        try (Jedis jedis = RedisClients.open(redisHost, redisPort)) {
             double lastCursor = parseCursor(jedis.get(SYNC_CURSOR_KEY));
             double maxScore = lastCursor;
 

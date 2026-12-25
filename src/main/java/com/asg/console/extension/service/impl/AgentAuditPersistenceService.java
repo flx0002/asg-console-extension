@@ -8,6 +8,8 @@
  */
 package com.asg.console.extension.service.impl;
 
+import com.asg.console.extension.util.RedisClients;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -214,7 +216,7 @@ public class AgentAuditPersistenceService implements AuditLogSink {
     }
 
     private void refreshPayloadMode() {
-        try (Jedis jedis = new Jedis(REDIS_HOST_DEFAULT, REDIS_PORT_DEFAULT)) {
+        try (Jedis jedis = RedisClients.open(REDIS_HOST_DEFAULT, REDIS_PORT_DEFAULT)) {
             String mode = jedis.hget(AUDIT_CONFIG_KEY, PAYLOAD_MODE_FIELD);
             if (mode != null && !mode.isEmpty()) {
                 if (PAYLOAD_MODE_FULL.equals(mode) || PAYLOAD_MODE_SUMMARY.equals(mode) || PAYLOAD_MODE_NONE.equals(mode)) {
@@ -274,7 +276,7 @@ public class AgentAuditPersistenceService implements AuditLogSink {
     }
 
     private int readAdminMaxDaysFromRedis() {
-        try (Jedis jedis = new Jedis(REDIS_HOST_DEFAULT, REDIS_PORT_DEFAULT)) {
+        try (Jedis jedis = RedisClients.open(REDIS_HOST_DEFAULT, REDIS_PORT_DEFAULT)) {
             String v = jedis.hget(AUDIT_CONFIG_KEY, "admin_max_days");
             if (v != null && !v.isEmpty()) {
                 int days = Integer.parseInt(v);
@@ -407,7 +409,7 @@ public class AgentAuditPersistenceService implements AuditLogSink {
     }
 
     private int readMaxDaysFromRedis() {
-        try (Jedis jedis = new Jedis(REDIS_HOST_DEFAULT, REDIS_PORT_DEFAULT)) {
+        try (Jedis jedis = RedisClients.open(REDIS_HOST_DEFAULT, REDIS_PORT_DEFAULT)) {
             String v = jedis.hget(AUDIT_CONFIG_KEY, "max_days");
             if (v != null && !v.isEmpty()) {
                 int days = Integer.parseInt(v);

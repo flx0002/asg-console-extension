@@ -12,6 +12,8 @@
  */
 package com.asg.console.extension.service;
 
+import com.asg.console.extension.util.RedisClients;
+
 import java.io.OutputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -156,7 +158,7 @@ public class AuditChainServiceImpl implements AuditChainService {
     }
 
     private Jedis createJedis() {
-        return new Jedis(redisHost, redisPort);
+        return RedisClients.open(redisHost, redisPort);
     }
 
     private void validateSessionId(String sessionId) {

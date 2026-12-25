@@ -12,6 +12,8 @@
  */
 package com.asg.console.extension.service;
 
+import com.asg.console.extension.util.RedisClients;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -219,7 +221,7 @@ public class BehaviorAnalysisServiceImpl implements BehaviorAnalysisService {
     }
 
     private Jedis createJedis() {
-        return new Jedis(redisHost, redisPort);
+        return RedisClients.open(redisHost, redisPort);
     }
 
     /**

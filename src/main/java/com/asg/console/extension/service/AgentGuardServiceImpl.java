@@ -1,5 +1,7 @@
 package com.asg.console.extension.service;
 
+import com.asg.console.extension.util.RedisClients;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,7 +45,7 @@ public class AgentGuardServiceImpl implements AgentGuardService {
     }
 
     private Jedis createJedis() {
-        return new Jedis(redisHost, redisPort);
+        return RedisClients.open(redisHost, redisPort);
     }
 
     @Override
