@@ -990,7 +990,7 @@
       "checkRequest": "User Input Detection",
       "checkResponse": "Generated Content Detection",
       "checkResponseHint": "Output detection buffers the full response before deciding; SSE streaming responses are not yet inspected",
-      "appALibrary": "Content Compliance Library (GB/T 45654-2025 Annex A: Cybersecurity Technology - Basic Security Requirements for Generative Artificial Intelligence Service)",
+      "appALibrary": "Content Compliance Library (GB/T 45654-2025 Appendix A)",
       "appALibraryHint": "Detection scope and rules aligned with the 5 categories / 31 risk types of GB/T 45654 Appendix A: a hit blocks the request; A.5 uses scenario trigger + advisory injection (non-blocking). Toggle changes take effect on the data plane after \"Save\".",
       "gatewayUrl": "Gateway URL",
       "stdCode": "Code",
@@ -1008,7 +1008,7 @@
       "clause": "Clause",
       "deleteConfirm": "Are you sure you want to delete this rule?",
       "appA": {
-        "title": "Compliance Lexicon (GB/T 45654-2025 Annex A: Cybersecurity Technology - Basic Security Requirements for Generative Artificial Intelligence Service)",
+        "title": "Compliance Lexicon (GB/T 45654-2025 Annex A)",
         "source": "Built-in · served by this plugin's Wasm",
         "hint": "This section reflects Annex-A rules loaded inside ai-prompt-guard Wasm 1.0.4. No external gateway is needed. For third-party guard APIs (Green/Alibaba/Tencent), configure the ai-security-guard page."
       },
@@ -1023,7 +1023,7 @@
         "enabledCategories": "Enabled",
         "patterns": "Total Patterns",
         "coverage": "Coverage",
-        "footnote": "Lexicon loaded by ai-prompt-guard Wasm built-in; hits are enforced at gateway data plane. Version management lives in the Compliance Lexicon page (licensed feature). Scope aligned with GB/T 45654-2025 Annex A (Cybersecurity Technology - Basic Security Requirements for Generative Artificial Intelligence Service, 31 categories).",
+        "footnote": "Lexicon loaded by ai-prompt-guard Wasm built-in; hits are enforced at gateway data plane. Version management lives in the Compliance Lexicon page (licensed feature). Scope aligned with GB/T 45654-2025 Annex A (31 categories).",
         "goto": "Go to Compliance Lexicon"
       },
       "hitAction": "Action on Hit",
@@ -1928,7 +1928,7 @@
     }
   },
   "brand": {
-    "productName": "Next-Gen AI Converged Security Gateway"
+    "productName": "New-Gen AI Converged Security Gateway"
   },
   "managedPluginDescription": {
     "ai-agent-guard": "AI agent execution-chain security protection",

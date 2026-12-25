@@ -132,8 +132,8 @@ const I18N = {
       no: 'No',
       noFeatures: 'No feature entitlements',
       feature: {
-        ai_kb_update: 'AI Classification KB Update',
-        content_compliance_kb: 'Content Compliance Lexicon Update',
+        ai_kb_update: 'AI Knowledge Base Update',
+        content_compliance_kb: 'Compliance Lexicon Update',
       },
     },
     unauthorizedHint: 'No valid license. Knowledge base update is disabled. Import a valid license file under "License Management" first, or roll back to a previous version.',

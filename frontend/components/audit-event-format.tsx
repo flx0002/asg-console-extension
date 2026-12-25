@@ -145,7 +145,6 @@ export const redactContent = (value: any): string => {
     .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, 'sk-***');
 };
 
-/**
 /** 产品内置默认拒绝规则名的展示翻译；用户自定义规则名原样返回。 */
 export const formatRuleName = (
   value?: string,
@@ -154,6 +153,29 @@ export const formatRuleName = (
   if (!value) return '-';
   const key = `securityEvents.ruleName.${value}`;
   return i18n.exists(key) ? t(key) : value;
+};
+
+/**
+ * 事件描述（detail）的多语言解析：优先结构化 detail_code；
+ * 历史无 detail_code 的 request-block 拦截事件（keyword_block）按稳定结构字段兜底。
+ * 返回空串表示当前语言无需覆盖，由调用方回退原文/已有摘要。
+ */
+const EVENT_DETAIL_CODE_KEYS: Record<string, string> = {
+  'keyword_filter.custom_blocked': 'auditEvent.code.keywordFilterCustomBlocked',
+  'request_block.content_blocked': 'auditEvent.code.requestBlockContentBlocked',
+};
+
+export const translateEventDetail = (
+  event: any,
+  zh: boolean,
+  t: (key: string, opts?: Record<string, any>) => string = i18n.t,
+): string => {
+  const e = event || {};
+  const code = e.detail_code || (e.type === 'keyword_block'
+    && (e.source === 'request-block' || e.rule_group === 'request-block')
+    ? 'request_block.content_blocked' : '');
+  const key = code ? EVENT_DETAIL_CODE_KEYS[code] : '';
+  return !zh && key ? t(key) : '';
 };
 
 /**
@@ -175,10 +197,6 @@ export const renderEventDetail = (
     'prompt_guard.low_confidence': 'auditEvent.code.promptGuardLowConfidence',
     'prompt_guard.alerted': 'auditEvent.code.promptGuardAlerted',
   };
-  const DETAIL_CODE_KEY: Record<string, string> = {
-    'keyword_filter.custom_blocked': 'auditEvent.code.keywordFilterCustomBlocked',
-    'request_block.content_blocked': 'auditEvent.code.requestBlockContentBlocked',
-  };
   const reasonKey = e.reason_code ? REASON_CODE_KEY[e.reason_code] : '';
   const reasonText = !isZh && reasonKey
     ? t(reasonKey, {
@@ -186,10 +204,7 @@ export const renderEventDetail = (
         action: e.detect_mode, evidence: e.evidence,
       })
     : (e.reason || '-');
-  const detailKey = e.detail_code ? DETAIL_CODE_KEY[e.detail_code] : '';
-  const detailText = !isZh && detailKey
-    ? t(detailKey)
-    : (e.detail || '-');
+  const detailText = translateEventDetail(e, isZh, t) || e.detail || '-';
   const d = normalizeDisposition(record);
   const items: Array<[string, string, React.ReactNode]> = [
     ['auditEvent.detail.hitContent', t('auditEvent.detail.hitContent'), redactContent(e.hit_content || record?.request_body_content) || '-'],

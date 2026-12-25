@@ -23,7 +23,7 @@ import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment';
 import { getSecurityEvents } from '@/services/audit-chain-service';
-import { formatEventTime, formatRuleName, normalizeDisposition, redactContent, renderEventDetail, fieldText, fieldColor } from '@/components/audit-event-format';
+import { formatEventTime, formatRuleName, normalizeDisposition, redactContent, renderEventDetail, translateEventDetail, fieldText, fieldColor } from '@/components/audit-event-format';
 
 const { RangePicker } = DatePicker;
 
@@ -337,9 +337,7 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
       ellipsis: true,
       render: (v: string, r: EventRow) => {
         const ev = r.detail?.event || {};
-        const text = !zh && ev.detail_code === 'request_block.content_blocked'
-          ? t('auditEvent.code.requestBlockContentBlocked')
-          : v;
+        const text = (!ev.hit_content && translateEventDetail(ev, zh, t)) || v;
         return (<Tooltip title={text}><span>{text || '-'}</span></Tooltip>);
       },
     },
@@ -570,7 +568,7 @@ const SecurityEventsView: React.FC<{ scope: SecurityEventsScope }> = ({ scope })
               <Typography.Text code>{drawer.row.eventType}</Typography.Text>
             </Descriptions.Item>
             <Descriptions.Item label={t('securityEvents.col.direction')}>{fieldText('direction', drawer.row.direction, zh)}</Descriptions.Item>
-            <Descriptions.Item label={t('securityEvents.col.rule')}>{drawer.row.rule}</Descriptions.Item>
+            <Descriptions.Item label={t('securityEvents.col.rule')}>{formatRuleName(drawer.row.rule, t)}</Descriptions.Item>
             <Descriptions.Item label={t('securityEvents.col.action')}>{fieldText('action', drawer.row.action, zh)}</Descriptions.Item>
             <Descriptions.Item label={t('securityEvents.col.sourceIp')}>{drawer.row.sourceIp}</Descriptions.Item>
             <Descriptions.Item label={t('securityEvents.col.session')}>

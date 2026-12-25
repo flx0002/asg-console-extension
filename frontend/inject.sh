@@ -530,9 +530,9 @@ print('  OK hidden submenu: menu.aiDashboard')
 PYEOF_HIDE_AI_DASH
 echo
 echo "=== 2g. 自研插件描述 i18n（语言包 + 前端展示层注入，幂等）==="
-python3 - "$SRC/pages/plugin/utils.tsx" "$SRC/pages/plugin/components/PluginList/index.tsx" <<'PYEOF_MANAGED_PLUGIN_DESC'
+python3 - "$SRC/pages/plugin/utils.tsx" "$SRC/pages/plugin/components/PluginList/index.tsx" "$SRC/pages/plugin/components/Wasm/index.tsx" <<'PYEOF_MANAGED_PLUGIN_DESC'
 import sys
-utils_path, list_path = sys.argv[1], sys.argv[2]
+utils_path, list_path, wasm_path = sys.argv[1], sys.argv[2], sys.argv[3]
 MARK = '/* ASG_MANAGED_PLUGIN_DESC'
 helper = """
 /* ASG_MANAGED_PLUGIN_DESC - 自研插件描述按浏览器语言从扩展语言包取；无对应键回退 CR 注解原文。 */
@@ -545,6 +545,13 @@ export function getManagedPluginDescription(
   if (!pluginName) return fallback;
   const key = `managedPluginDescription.${pluginName}`;
   return i18nInstance.exists(key) ? t(key) : fallback;
+}
+
+export function isManagedPlugin(
+  pluginName: string,
+  i18nInstance: { exists: (key: string) => boolean },
+): boolean {
+  return !!pluginName && i18nInstance.exists(`managedPluginDescription.${pluginName}`);
 }
 """
 s = open(utils_path, encoding='utf-8').read()
@@ -559,14 +566,40 @@ assert s.count(MARK) == 1, 'utils marker'
 s = open(list_path, encoding='utf-8').read()
 old_imp = "import { getI18nValue, QueryType } from '../../utils';"
 new_imp = "import { getI18nValue, getManagedPluginDescription, QueryType } from '../../utils';"
-assert s.count(old_imp) == 1, 'list import'
-s = s.replace(old_imp, new_imp)
+if new_imp not in s:
+    assert s.count(old_imp) == 1, 'list import'
+    s = s.replace(old_imp, new_imp)
 old_desc = "{getI18nValue(item, 'description')}"
 new_desc = "{getManagedPluginDescription(item.name, getI18nValue(item, 'description') || '', t, i18n)}"
-assert s.count(old_desc) >= 1, 'list desc'
-s = s.replace(old_desc, new_desc)
+if new_desc not in s:
+    assert s.count(old_desc) >= 1, 'list desc'
+    s = s.replace(old_desc, new_desc)
 open(list_path, 'w', encoding='utf-8').write(s)
-print('  OK: managed plugin description i18n injected')
+
+# 自研插件描述由元数据/CR 注解统一维护，编辑页禁止编辑 Plugin Description。
+w = open(wasm_path, encoding='utf-8').read()
+imp_old = "import { useTranslation } from 'react-i18next';"
+imp_new = imp_old + "\nimport { isManagedPlugin } from '../../utils';"
+if imp_new not in w:
+    assert w.count(imp_old) == 1, 'wasm: useTranslation import'
+    w = w.replace(imp_old, imp_new)
+hook_old = "  const { t } = useTranslation();\n\n  const phaseOptions = ["
+hook_new = "  const { t, i18n } = useTranslation();\n\n  const phaseOptions = ["
+if hook_new not in w:
+    assert w.count(hook_old) == 1, 'wasm: form hook'
+    w = w.replace(hook_old, hook_new)
+built_old = "  const builtIn = !!(editData && editData.builtIn);"
+built_new = built_old + "\n  const managed = !!(editData && editData.name && isManagedPlugin(editData.name, i18n));"
+if built_new not in w:
+    assert w.count(built_old) == 1, 'wasm: builtIn'
+    w = w.replace(built_old, built_new)
+desc_old = "<Input.TextArea disabled={builtIn} placeholder={t('plugins.custom.descriptionPlaceholder') || ''} />"
+desc_new = "<Input.TextArea disabled={builtIn || managed} placeholder={t('plugins.custom.descriptionPlaceholder') || ''} />"
+if desc_new not in w:
+    assert w.count(desc_old) == 1, 'wasm: description field'
+    w = w.replace(desc_old, desc_new)
+open(wasm_path, 'w', encoding='utf-8').write(w)
+print('  OK: managed plugin description i18n + edit disabled')
 PYEOF_MANAGED_PLUGIN_DESC
 
 echo "=== 3. services/index.ts 追加 export（幂等）==="

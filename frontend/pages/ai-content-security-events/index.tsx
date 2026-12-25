@@ -19,7 +19,7 @@ import {
 import { useRequest } from 'ahooks';
 import { useTranslation } from 'react-i18next';
 import { getAuditSessions, getAuditLogs } from '@/services/audit-chain-service';
-import { formatEventTime, formatRuleName, normalizeDisposition } from '@/components/audit-event-format';
+import { formatEventTime, formatRuleName, normalizeDisposition, translateEventDetail } from '@/components/audit-event-format';
 
 const { RangePicker } = DatePicker;
 
@@ -262,9 +262,8 @@ const AiContentSecurityEventsPage: React.FC = () => {
       key: 'snippet',
       ellipsis: true,
       render: (v: string, r: EventRow) => {
-        const text = !zh && r.detail?.detail_code === 'request_block.content_blocked'
-          ? t('auditEvent.code.requestBlockContentBlocked')
-          : v;
+        const ev = r.detail || {};
+        const text = (!ev.hit_content && translateEventDetail(ev, zh, t)) || v;
         return (<Tooltip title={text}><span>{text || '-'}</span></Tooltip>);
       },
     },
